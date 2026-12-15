@@ -1,0 +1,12 @@
+---
+description: Core workflow invariants for GitHub (gh CLI), Azure DevOps (ADO MCP), Datadog, verification, and scope discipline
+alwaysApply: true
+---
+
+# Core Engineering Workflow Rules
+
+- **GitHub:** Always use the `gh` CLI (`gh pr view`, `gh pr diff`, `gh pr create`, `gh pr checks`, `gh api`). Do not guess REST URLs when a `gh` subcommand exists.
+- **Azure DevOps (ADO):** Use the scoped `ado` MCP server to read work items, acceptance criteria, and comments. Never fabricate requirements; flag ambiguities before coding.
+- **Traceability:** Always put `AB#<id>` in GitHub PR description bodies (`Resolves AB#<id>` or `Related to AB#<id>`), never only in titles.
+- **Verification:** Never claim work is done until relevant builds, typechecks, linters, and tests have actually executed and passed. Report exact commands and outcomes.
+- **Scope Discipline:** Avoid unrelated refactors, formatting sweeps, or dependency bumps outside the active ticket.

@@ -1,0 +1,22 @@
+---
+description: Datadog observability, APM tracing, structured logging, metrics cardinality, and monitor conventions
+globs:
+  - "**/*datadog*"
+  - "**/*Datadog*"
+  - "**/*telemetry*"
+  - "**/*Telemetry*"
+  - "**/*metrics*"
+  - "**/*Metrics*"
+  - "**/*logging*"
+  - "**/*Logging*"
+  - "**/monitors/**"
+alwaysApply: false
+---
+
+# Datadog & Observability Rules
+
+- **Cardinality Protection (Billing Guardrail):** Never attach high-cardinality values (`userId`, `accountId`, `requestId`, `traceId`, `email`, raw URLs with IDs, timestamps) as **Datadog custom metric tags**. Put high-cardinality IDs in **structured logs** or **APM span tags** instead.
+- **Zero PII / Secrets:** Never emit tokens, Authorization headers, passwords, API keys, or sensitive customer PII into Datadog logs, RUM actions, or APM span attributes.
+- **Trace–Log Correlation:** Ensure .NET structured logs include trace/span correlation (`dd.trace_id`, `dd.span_id`, `dd.service`, `dd.env`, `dd.version` via Datadog APM tracer or OpenTelemetry) so logs and traces link automatically.
+- **Actionable Errors:** When catching and handling failures on critical paths, tag the active span with error metadata (`error.message`, `error.type`) and emit a structured error log with business context—never silently swallow failures.
+- **Monitor Hygiene:** New or modified Datadog monitors must include a clear alert message, severity, affected service/env tags, and a runbook or next-step hint so on-call engineers aren't paged with ambiguous alerts.

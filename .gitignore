@@ -1,0 +1,8 @@
+# Never commit machine-local configs, secrets, or personal retro notes
+config.toml
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+Thumbs.db

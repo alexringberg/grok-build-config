@@ -1,0 +1,22 @@
+# AGENTS.md
+
+<!-- Keep this file short (< 80 lines). Put language/framework details in glob-scoped .grok/rules/*.mdc files. -->
+
+## Tech Stack
+- **Backend:** .NET (C# / ASP.NET Core)
+- **Frontend:** TypeScript + React + AG Grid
+- **Cloud / IaC:** AWS
+- **Observability:** Datadog (APM, Logs, Metrics, Monitors)
+- **Workflow:** GitHub (code/PRs via `gh` CLI) + Azure DevOps (tickets via scoped `ado` MCP)
+
+## Verification Commands (Customize for This Repo)
+- **Backend build & test:** `dotnet build --no-restore` / `dotnet test`
+- **Frontend typecheck & lint:** `npm run typecheck` / `npm run lint`
+- **Frontend test:** `npm test`
+- **IaC diff (read-only):** `npx cdk diff` or `terraform plan`
+
+## Repo-Wide Invariants
+- Never commit secrets, `.env*` files, AWS keys, or Datadog API/App keys.
+- Never run destructive cloud commands (`cdk destroy`, `terraform destroy`, `aws ... delete-*`).
+- Always include `AB#<work-item-id>` in GitHub PR descriptions (`Related to AB#<id>` or `Resolves AB#<id>`).
+- Never claim a task is complete until relevant builds, typechecks, and tests have actually run and passed.

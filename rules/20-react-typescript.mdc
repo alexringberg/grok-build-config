@@ -1,0 +1,17 @@
+---
+description: TypeScript and React best practices for type safety, hooks, state management, and testing
+globs:
+  - "**/*.ts"
+  - "**/*.tsx"
+alwaysApply: false
+---
+
+# TypeScript & React Rules
+
+- **Strict TypeScript:** Avoid `any` and non-null assertions (`!`). Prefer `unknown` with runtime narrowing/zod validation for untrusted API payloads and discriminated unions for state machines.
+- **React State & Effects:**
+  - Do not store derived state in `useEffect` + `useState`; compute it during render (or `useMemo` if expensive).
+  - Always clean up subscriptions, timers, event listeners, and `AbortController` requests in `useEffect` return functions.
+  - Keep hook dependency arrays honest; never silence exhaustive-deps warnings without explaining why.
+- **Rendering & Security:** Never use `dangerouslySetInnerHTML` without explicit sanitization. Keep components focused and colocate feature hooks/types.
+- **Verification:** Run `tsc --noEmit` (or project `typecheck`), lint, and targeted unit/component tests after changes.

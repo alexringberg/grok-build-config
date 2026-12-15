@@ -1,0 +1,27 @@
+---
+description: AG Grid React and TypeScript best practices covering memoization, row identity, module registration, theming API, and performance
+globs:
+  - "**/*Grid*.tsx"
+  - "**/*Grid*.ts"
+  - "**/*grid*.tsx"
+  - "**/*grid*.ts"
+  - "**/*Column*.ts"
+  - "**/*column*.ts"
+  - "**/*Table*.tsx"
+alwaysApply: false
+---
+
+# AG Grid (React + TypeScript) Rules
+
+- **Check Installed Version First:** Inspect `package.json` before importing AG Grid modules or themes.
+  - On **AG Grid v33+**: use explicit `ModuleRegistry.registerModules([...])` (with `ValidationModule` in dev) and the **Theming API** (`theme={themeQuartz.withParams(...)}`). Never mix legacy CSS theme imports (`ag-theme-*.css`) with the v33+ Theming API.
+  - On **v32 or earlier**: match the repo's existing import/theme pattern; do not introduce v33+ APIs without an upgrade ticket.
+- **Prevent Re-Render & Flicker Bugs:**
+  - Always memoize `columnDefs`, `defaultColDef`, `autoGroupColumnDef`, `statusBar`, and `sideBar` with `useMemo` (or define static configs outside the component).
+  - Always provide a stable, memoized `getRowId` (`useCallback`) whenever rows update, sort, filter, or stream so AG Grid preserves selection, focus, expanded groups, and scroll position.
+- **Type Safety:** Type grid refs and definitions explicitly (`AgGridReact<TRow>`, `ColDef<TRow>`, `ICellRendererParams<TRow>`, `ValueFormatterParams<TRow>`).
+- **Performance on Large Datasets:**
+  - Prefer `valueFormatter` / `valueGetter` over full React custom cell renderers whenever formatting text/numbers/dates.
+  - Memoize custom React cell renderers (`React.memo`) and avoid creating inline arrow functions inside `cellRendererParams`.
+  - For high-frequency/streaming updates, prefer `gridApi.applyTransactionAsync(...)` over replacing the entire `rowData` array on every tick.
+- **Enterprise Features:** Verify whether the repo uses `ag-grid-enterprise` and matching license setup before introducing Enterprise-only features (row grouping, pivoting, server-side row model, set filters, Excel export).

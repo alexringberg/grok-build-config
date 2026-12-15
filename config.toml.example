@@ -1,0 +1,24 @@
+# Copy to ~/.grok/config.toml (Windows: %USERPROFILE%\.grok\config.toml)
+# Replace YOUR_ADO_ORG_NAME with your Azure DevOps organization name.
+# Authenticate beforehand with:
+#   gh auth login
+#   az login
+#   aws sso login   (optional, read-only profile recommended)
+
+[memory]
+enabled = true
+
+[mcp_servers.ado]
+command = "npx"
+args = [
+  "-y",
+  "@azure-devops/mcp",
+  "YOUR_ADO_ORG_NAME",
+  "-d",
+  "core",
+  "work",
+  "work-items",
+  "--authentication",
+  "azcli"
+]
+startup_timeout_sec = 30

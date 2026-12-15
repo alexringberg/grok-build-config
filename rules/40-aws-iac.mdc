@@ -1,0 +1,23 @@
+---
+description: AWS infrastructure-as-code (CDK, Terraform, CloudFormation) and AWS SDK security, cost, and reliability rules
+globs:
+  - "**/infra/**"
+  - "**/cdk/**"
+  - "**/*.tf"
+  - "**/*.tfvars"
+  - "**/serverless.*"
+  - "**/template.yaml"
+  - "**/template.yml"
+  - "**/*Stack.ts"
+  - "**/*Stack.cs"
+alwaysApply: false
+---
+
+# AWS & Infrastructure-as-Code Rules
+
+- **Least-Privilege IAM:** Never grant `Action: "*"` or `Resource: "*"` unless explicitly required by the AWS service and documented with a comment. Scope policies to specific ARNs and actions.
+- **Stateful Resource Safety:** Flag any IaC change that triggers **Replacement** or **Deletion** of stateful resources (RDS, DynamoDB, S3 buckets, SQS queues, KMS keys, Cognito pools). Always verify retention/removal policies (`RemovalPolicy.RETAIN` for prod stateful stores).
+- **Security Defaults:** Enforce encryption at rest (KMS/SSE), TLS in transit, S3 Block Public Access, and no hardcoded credentials or plaintext secrets in env vars (use AWS Secrets Manager or SSM Parameter Store).
+- **Resilience & Cost:** Configure explicit Lambda timeouts/memory, SQS Dead-Letter Queues (DLQs) with `maxReceiveCount`, DynamoDB/RDS backup policies, and CloudWatch log retention periods (never leave logs on infinite retention by default).
+- **Tagging:** Ensure new resources inherit standard cost/ownership tags (`env`, `service`, `owner`) matching existing stacks.
+- **CLI Discipline:** Use read-only AWS CLI/IaC commands (`cdk diff`, `terraform plan`, `aws ... describe/get/list`) during investigation; never run `destroy` or mutating prod commands.

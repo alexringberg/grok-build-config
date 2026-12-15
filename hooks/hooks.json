@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|run_terminal_cmd|Shell|Edit|Write|search_replace",
+        "type": "command",
+        "command": "node .grok/hooks/safety-guard.mjs",
+        "timeout": 5,
+        "failClosed": true
+      }
+    ]
+  }
+}

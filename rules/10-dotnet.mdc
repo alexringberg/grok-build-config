@@ -1,0 +1,21 @@
+---
+description: .NET and C# backend engineering standards for ASP.NET Core, EF Core, DI, async, and testing
+globs:
+  - "**/*.cs"
+  - "**/*.csproj"
+  - "**/*.sln"
+alwaysApply: false
+---
+
+# .NET / C# Rules
+
+- **Async All the Way:** Never block on async calls (`.Result`, `.Wait()`, `.GetAwaiter().GetResult()`). Always accept and propagate `CancellationToken` through controllers, MediatR/service handlers, HTTP clients, and EF Core/DB calls.
+- **DI Lifetimes:** Never inject a `Scoped` service (e.g., `DbContext`) into a `Singleton`. Use `IServiceScopeFactory` if a singleton or `BackgroundService` needs scoped dependencies.
+- **Data Access & EF Core:**
+  - Use `.AsNoTracking()` for read-only queries.
+  - Project to DTOs early (`.Select(...)`) rather than loading full entity graphs into memory.
+  - Watch for N+1 queries inside loops and unbounded queries without pagination/limits.
+  - Treat migrations as zero-downtime: avoid dropping columns/tables or adding non-nullable columns without defaults in a single deployment.
+- **Structured Logging (Datadog-Ready):** Always use message templates (`_logger.LogInformation("Processed order {OrderId} for {TenantId}", orderId, tenantId)`)—never string interpolation (`$"..."`)—and never log secrets, tokens, or raw PII.
+- **Error Handling & Contracts:** Do not swallow exceptions (`catch {}`). Return ProblemDetails / typed error responses without leaking internal stack traces.
+- **Verification:** Run `dotnet build` and targeted `dotnet test --filter "..."` after edits.
