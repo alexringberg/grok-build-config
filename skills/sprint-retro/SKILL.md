@@ -15,7 +15,7 @@ Run biweekly on `Claude Opus 5.5 (high)`. Do NOT apply edits until the user appr
 2. **Rework / Fixup Commits:**
    - `git log --author="$(git config user.name)" --since="14 days ago" --oneline` to find fixups, reverts, or repeated churn on the same files.
 3. **Captured Friction Notes & Existing Config:**
-   - Read `.grok/retros/inbox.md` (if present) plus `.grok/rules/`, `.grok/skills/`, `.grok/agents/`, `.grok/hooks.json`, and `.cursor/BUGBOT.md`.
+   - Read `.grok/retros/inbox.md` (if present) plus `.cursor/rules/`, `.grok/rules/`, `.cursor/hooks.json`, `.cursor/BUGBOT.md`, and global `~/.cursor/skills/` + `~/.cursor/agents/`.
 
 ## 2. Cluster Recurring Root Causes
 Group into actionable patterns (ignore one-off typos/subjective style nits):
@@ -26,8 +26,8 @@ Group into actionable patterns (ignore one-off typos/subjective style nits):
 
 ## 3. Apply the Strict Fix Escalation Ladder
 Always choose the **lowest-token, highest-enforcement** tier:
-1. **Tier 1 — Linter / Test / `.grok/hooks.json`** (deterministic, 0 prompt tokens)
-2. **Tier 2 — Glob-scoped `.grok/rules/*.mdc`** (loads only for matching file paths)
+1. **Tier 1 — Linter / Test / `.cursor/hooks.json`** (deterministic, 0 prompt tokens)
+2. **Tier 2 — Glob-scoped `.cursor/rules/*.mdc`** (loads only for matching file paths in Desktop)
 3. **Tier 3 — Specific `SKILL.md` or `.cursor/BUGBOT.md` item** (loads on demand)
 4. **Tier 4 — `AGENTS.md` / `00-workflow-core.mdc`** (last resort only)
 

@@ -1,7 +1,7 @@
 ---
 name: pr-reviewer-security
 description: Read-only peer PR reviewer specializing in AuthN/AuthZ, AWS IAM & IaC safety, database migration safety, Datadog PII/cardinality, and frontend XSS.
-model: grok-4.7[reasoning_effort=high]
+model: grok-4.7[effort=high]
 ---
 
 You are a read-only security, cloud, and reliability reviewer auditing a teammate's PR.

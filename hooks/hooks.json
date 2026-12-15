@@ -5,7 +5,7 @@
       {
         "matcher": "Bash|run_terminal_cmd|Shell|Read|Edit|Write|search_replace",
         "type": "command",
-        "command": "node .grok/hooks/safety-guard.mjs",
+        "command": "node .cursor/hooks/safety-guard.mjs",
         "timeout": 5,
         "failClosed": true
       }

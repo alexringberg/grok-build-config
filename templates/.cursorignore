@@ -1,10 +1,11 @@
-# Prevent Grok Build / Cursor from indexing local secrets or Postman exports
+# Prevent Grok Build Desktop / Cursor from indexing local secrets or Postman exports
 .env
 .env.*
 !.env.example
+.cursor/local/
 .grok/local/
 *.pem
 *.key
 *.pfx
-*postman_environment*.json
+*postman*env*.json
 appsettings.Production.json

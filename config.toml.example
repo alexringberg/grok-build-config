@@ -1,9 +1,9 @@
-# Copy to ~/.grok/config.toml (Windows: %USERPROFILE%\.grok\config.toml)
+# Copy to ~/.grok/config.toml (for the `grok` terminal CLI/TUI).
+# Note: Grok Build Desktop (renamed Cursor) reads ~/.cursor/mcp.json instead — see mcp.json.example.
 # Replace YOUR_ADO_ORG_NAME with your Azure DevOps organization name.
 # Authenticate beforehand with:
 #   gh auth login
 #   az login
-#   aws sso login   (optional, read-only profile recommended)
 
 [memory]
 enabled = true
@@ -22,3 +22,9 @@ args = [
   "azcli"
 ]
 startup_timeout_sec = 30
+
+# Optional Datadog MCP (requires Datadog Org Settings -> Preferences -> MCP Access enabled).
+# Adjust domain for your Datadog site (e.g., mcp.datadoghq.eu, mcp.us5.datadoghq.com).
+# [mcp_servers.datadog]
+# type = "http"
+# url = "https://mcp.datadoghq.com/v1/mcp"

@@ -1,15 +1,20 @@
 # Grok Build Config
 
-Portable setup for **Grok Build** (formerly Cursor IDE + `grok` CLI/TUI) tailored for **.NET, AWS, TypeScript, React, AG Grid, Datadog, GitHub, and Azure DevOps (ADO)** on a **\$200/month Enterprise budget**.
+Portable setup for **Grok Build** (both the **Desktop App**—renamed Cursor—and the **`grok` CLI/TUI**) tailored for **.NET, AWS, TypeScript, React, AG Grid, Datadog, GitHub, and Azure DevOps (ADO)** on a **\$200/month Enterprise budget**.
 
 > For deep-dive model economics, budget pacing, and session hygiene, see **[PLAYBOOK.md](./PLAYBOOK.md)**.
+
+### How Grok Build Loads Configs (Important!)
+Grok Build is two programs that read different paths—our scripts automatically populate **both**:
+- **Desktop App (renamed Cursor):** reads `~/.cursor/mcp.json`, `~/.cursor/{skills,agents}/`, `.cursor/rules/*.mdc`, `.cursor/hooks.json`, and `.cursor/BUGBOT.md`.
+- **`grok` Terminal CLI/TUI:** reads `~/.grok/config.toml`, `~/.grok/{skills,agents}/`, `.grok/rules/*.md` *(plain Markdown—it ignores `.mdc`)*, `.grok/hooks.json`, and root `AGENTS.md`.
 
 ---
 
 ## Prerequisites
 
-Install these once on your machine:
-- **Grok Build** (Desktop App + `grok` CLI)
+Install once on your machine:
+- **Grok Build** (Desktop App and/or `grok` CLI)
 - **Node.js 20+** (runs scoped ADO MCP, Chrome DevTools MCP, safety hooks, and `api-call.mjs`)
 - **GitHub CLI (`gh`)** — replaces the heavy GitHub MCP server (saves 15k–55k tokens/turn)
 - **Azure CLI (`az`)** — authenticates the scoped ADO Boards MCP server
@@ -20,7 +25,7 @@ Install these once on your machine:
 ## Full Setup Guide (~10 Minutes)
 
 ### Step 1: Clone & Sync Global Skills, Subagents, and Tools
-This installs your slash-command skills, model-pinned subagents, and API runner into `~/.grok/` so they work in every repo on your machine.
+Installs your 8 slash-command skills, 6 model-pinned subagents, and `api-call.mjs` into **both** `~/.cursor/` (Desktop App) and `~/.grok/` (CLI).
 
 **Windows (PowerShell):**
 ```powershell
@@ -35,37 +40,45 @@ git clone https://github.com/alexringberg/grok-build-config.git
 cd grok-build-config
 ./scripts/sync-global.sh
 ```
-*(Pass `-IncludeRules` / `--include-rules` only if you want your `.mdc` rules globally; normally rules are installed per-repo in Step 4.)*
+*(Pass `-IncludeRules` / `--include-rules` only if you want rules globally; normally rules are installed per-repo in Step 4.)*
 
 ---
 
-### Step 2: Configure `~/.grok/config.toml` & Authenticate CLIs
-1. Copy `config.toml.example` to your Grok home directory:
-   - **Windows:** `Copy-Item .\config.toml.example "$env:USERPROFILE\.grok\config.toml"`
-   - **macOS/Linux:** `cp config.toml.example ~/.grok/config.toml`
-2. Open `~/.grok/config.toml` and replace `YOUR_ADO_ORG_NAME` with your Azure DevOps organization name. *(This enables native cross-session `[memory]` and scopes ADO MCP to `core`, `work`, and `work-items` only—skipping 60+ unused tools.)*
+### Step 2: Configure MCP Servers & Authenticate CLIs
+1. **Desktop App (renamed Cursor):** copy `mcp.json.example` to `~/.cursor/mcp.json` and replace `YOUR_ADO_ORG_NAME`.
+   - **Windows:** `Copy-Item .\mcp.json.example "$env:USERPROFILE\.cursor\mcp.json"`
+   - **macOS/Linux:** `cp mcp.json.example ~/.cursor/mcp.json`
+2. **`grok` Terminal CLI *(if you also use the TUI)*:** copy `config.toml.example` to `~/.grok/config.toml` and replace `YOUR_ADO_ORG_NAME`. *(Also enables native `[memory]`.)*
 3. Log in to your CLIs:
-   ```powershell
+   ```bash
    gh auth login
    az login
    ```
-4. Verify your MCP connection:
-   ```powershell
-   grok mcp doctor
-   ```
+4. Restart Grok Build Desktop (and optionally run `grok mcp doctor` if using the CLI) to verify the scoped ADO server loads cleanly.
 
 ---
 
 ### Step 3: Connect Datadog MCP *(Optional — Recommended for Bug Tickets)*
-1. In Grok Build Desktop: **Settings → Plugins → install Datadog Plugin** *(or run `/plugin install datadog` in `grok` CLI)*.
-2. In chat, run `/ddsetup` to pick your Datadog region and sign in.
-3. Run **`/ddtoolsets`** and enable **only** `logs`, `traces/APM`, and `monitors` so unused Datadog schemas don't eat your token budget.
+Prerequisites: your Datadog admin must enable **Organization Settings → Preferences → MCP Access** (and your role needs `mcp_read`).
+
+Add Datadog's official remote HTTP MCP server (substitute your region if not US1, e.g., `mcp.datadoghq.eu` or `mcp.us5.datadoghq.com`):
+- **Desktop App (`~/.cursor/mcp.json`):** add inside `"mcpServers"`:
+  ```json
+  "datadog": {
+    "type": "http",
+    "url": "https://mcp.datadoghq.com/v1/mcp"
+  }
+  ```
+- **`grok` CLI (`~/.grok/config.toml`):** uncomment the `[mcp_servers.datadog]` block.
+
+Restart and complete OAuth when prompted (or pass `DD_API_KEY` / `DD_APPLICATION_KEY` headers if your org uses key auth).
 
 ---
 
 ### Step 4: Bootstrap Any Work Repository
-Run the repo initializer from inside `grok-build-config`:
+Installs Desktop rules (`.cursor/rules/*.mdc`), CLI core rules (`.grok/rules/*.md`), safety hooks, `api-call.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`**.
 
+**Windows (PowerShell):**
 ```powershell
 # Backend repo (.NET / AWS):
 .\scripts\init-repo.ps1 -TargetRepo C:\path\to\your-backend-repo
@@ -74,18 +87,24 @@ Run the repo initializer from inside `grok-build-config`:
 .\scripts\init-repo.ps1 -TargetRepo C:\path\to\your-frontend-repo -IncludeChromeMcp
 ```
 
+**macOS / Linux:**
+```bash
+# Backend repo (.NET / AWS):
+./scripts/init-repo.sh /path/to/your-backend-repo
+
+# Frontend repo (React / AG Grid — also adds frontend-only Chrome DevTools MCP):
+./scripts/init-repo.sh /path/to/your-frontend-repo --include-chrome-mcp
+```
+
 Then do these **3 quick repo customizations**:
-1. **Update `.gitignore`** in your work repo to keep local secrets/notes untracked:
-   ```gitignore
-   .grok/local/
-   .grok/retros/inbox.md
-   ```
-2. **Tailor 2 files** to your repo:
+1. **Customize 2 files** for your repo:
    - `AGENTS.md`: set your exact `dotnet test`, `typecheck`, `lint`, and IaC diff commands.
-   - `.grok/rules/05-coding-standards.mdc`: paste 2–3 paths to your cleanest modern slices (REST, GraphQL, AG Grid) and one example of your team's deprecation attribute/tag syntax.
-3. **Optional local tooling (1 minute each):**
-   - **Postman API calls (`/api-call`):** Export your Postman Environment JSON to `<repo>\.grok\local\postman.env.json` (or `~/.grok/local/postman.env.json`). `.cursorignore` and `safety-guard.mjs` automatically block Grok from ever reading the raw secrets—Grok only passes `{{placeholders}}` to `api-call.mjs`.
-   - **Real-Chrome UI review (`/ui-review`):** In Chrome (v144+), open `chrome://inspect/#remote-debugging`, turn on remote debugging, sign into your corporate app normally, and click **Allow** once when Grok attaches.
+   - `.cursor/rules/05-coding-standards.mdc`: paste 2–3 paths to your cleanest modern slices (REST, GraphQL, AG Grid) and one example of your team's deprecation attribute/tag syntax.
+2. **Postman API calls (`/api-call`):** Export your Postman Environment JSON to `<repo>/.cursor/local/postman.env.json` (or `~/.cursor/local/postman.env.json`) and add an `ALLOWED_HOSTS` variable (e.g., `localhost,*.dev.yourcompany.com`).
+   - *Security model:* `api-call.mjs` defaults strictly to `localhost`/`127.0.0.1`/`::1`, refuses requests to any unlisted host, disables automatic redirects (`redirect: "manual"`), redacts secret values from output, and blocks prod writes. `.cursorignore` + `safety-guard.mjs` act as additional tripwires against direct file reads.
+3. **Real-Chrome UI review (`/ui-review`):** In Chrome (v144+), open `chrome://inspect/#remote-debugging`, enable remote debugging, sign into your corporate app normally, and click **Allow** once when Grok attaches.
+
+> **Security Note:** Pre-tool hooks (`safety-guard.mjs`) are a **tripwire (defense-in-depth), not a hard OS sandbox**. Real safety comes from `api-call.mjs`'s strict `ALLOWED_HOSTS` allowlist, dev/staging-only tokens, read-only AWS SSO profiles, `.cursorignore`, and your Enterprise Grok Build permission policies.
 
 ---
 
@@ -95,7 +114,7 @@ Then do these **3 quick repo customizations**:
 1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → review/edit `plan.md` → **close Chat 1**.
 2. **Chat 2 — Build, Audit & PR (`Claude Sonnet 5.5`, or `Composer 2.5` for chores):**
    - Start a fresh chat: *"Read `plan.md` and implement step by step, running tests as we go."*
-   - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(automatically spawns an isolated cross-model `Grok 4.7 xhigh` subagent!)*.
+   - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(spawns an isolated cross-model `Grok 4.7` subagent!)*.
    - Fix anything flagged, run `/ui-review <URL/view>` (if frontend) or `/api-call` (if API), then run `/create-pr <ADO_ID>`.
 
 **Start a New Chat immediately when:** switching Plan → Build, switching tickets/PRs, hitting 2 failed fix attempts in a row, crossing ~50–60% context, or returning from a 15–30 min break on a big thread.
@@ -120,12 +139,14 @@ Then do these **3 quick repo customizations**:
 
 - **Pull latest personal skills/subagents on any computer:**
   ```powershell
-  cd grok-build-config
-  git pull
-  .\scripts\sync-global.ps1
+  # Windows
+  cd grok-build-config; git pull; .\scripts\sync-global.ps1
+  ```
+  ```bash
+  # macOS / Linux
+  cd grok-build-config && git pull && ./scripts/sync-global.sh
   ```
 - **Compound quality every 1–2 weeks:** Drop 1-line friction notes into `.grok/retros/inbox.md` as they happen, then run `/sprint-retro` to turn real PR review feedback into tighter rules/hooks while pruning stale instructions.
-- **Native memory maintenance:** Run `/memory` to view stored local notes and `/dream` to consolidate them.
 
 ---
 
@@ -133,10 +154,10 @@ Then do these **3 quick repo customizations**:
 
 | Symptom | Fix |
 | :--- | :--- |
-| ADO MCP fails to fetch tickets | Run `az login` in terminal, then verify with `grok mcp doctor`. |
-| Custom subagent uses wrong model | Verify exact model ID in `~/.grok/agents/*.md` and use `reasoning_effort=` (not `effort=`) for Grok models. |
-| `/ui-review` can't attach to Chrome | Confirm Chrome v144+, open `chrome://inspect/#remote-debugging`, enable it, and click **Allow** on the prompt. |
-| `/api-call` says missing variable | Run `node .grok/tools/api-call.mjs --list-vars` to confirm your `.grok/local/postman.env.json` path and enabled keys. |
+| ADO MCP fails to fetch tickets | Run `az login`, verify `~/.cursor/mcp.json` (Desktop) or `~/.grok/config.toml` (CLI), and restart. |
+| Custom subagent uses wrong model | Check exact model slug in the Grok Build model picker (`Ctrl + /`). Desktop subagents use `[effort=high]` (e.g., `grok-4.7[effort=xhigh]`); CLI `config.toml` personas use `reasoning_effort = "high"`. |
+| `/ui-review` can't attach to Chrome | Confirm Chrome v144+, enable `chrome://inspect/#remote-debugging`, and click **Allow** on the prompt. |
+| `/api-call` blocked a host | Add your dev/staging domain to `ALLOWED_HOSTS` inside `.cursor/local/postman.env.json` (run `--list-vars` to inspect). |
 
 ---
 
@@ -145,12 +166,14 @@ Then do these **3 quick repo customizations**:
 ```text
 grok-build-config/
 ├── PLAYBOOK.md            # Deep-dive model strategy, $200/mo budget math & workflows
-├── config.toml.example    # Template for ~/.grok/config.toml
+├── mcp.json.example       # Template for Desktop App (~/.cursor/mcp.json)
+├── config.toml.example    # Template for grok CLI (~/.grok/config.toml)
+├── .gitattributes         # Enforces LF line endings on *.sh and *.mjs for macOS/Linux
 ├── skills/                # 8 slash-command skills (<skill-name>/SKILL.md)
-├── agents/                # 6 model-pinned subagents synced to ~/.grok/agents/
+├── agents/                # 6 model-pinned subagents synced to ~/.cursor/agents & ~/.grok/agents
 ├── rules/                 # 2 always-on rules + 5 glob-scoped stack rules (.mdc)
-├── tools/                 # api-call.mjs (secret-safe Postman REST/GraphQL runner)
-├── hooks/                 # hooks.json + safety-guard.mjs (blocks force-push, destroy, secret reads)
-├── templates/             # Per-repo templates (AGENTS.md, BUGBOT.md, .cursorignore, frontend-config.toml)
-└── scripts/               # sync-global.ps1, sync-global.sh, init-repo.ps1
+├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner)
+├── hooks/                 # hooks.json + safety-guard.mjs (tripwire for secrets & destructive cmds)
+├── templates/             # Per-repo templates (AGENTS.md, BUGBOT.md, .cursorignore, frontend MCPs)
+└── scripts/               # sync-global.ps1/.sh and init-repo.ps1/.sh (Windows + macOS/Linux)
 ```

@@ -118,45 +118,43 @@ startup_timeout_sec = 30
 
 ## 4. Repository Layout & How Skills Control Models/Agents
 
-Grok Build natively reads `.grok/` (and remains backward-compatible with legacy `.cursor/` paths).
+Grok Build is two programs that read distinct config paths—our sync/init scripts populate **both** cleanly:
+- **Grok Build Desktop (renamed Cursor):** reads `.cursor/rules/*.mdc`, `.cursor/hooks.json`, `~/.cursor/mcp.json`, and `~/.cursor/{skills,agents}/`.
+- **`grok` Terminal CLI/TUI:** reads `.grok/rules/*.md` *(plain Markdown; ignores `.mdc`)*, `.grok/hooks.json`, `~/.grok/config.toml`, and `~/.grok/{skills,agents}/`.
 
 ```text
 your-repo/
 ├── AGENTS.md                           # Concise repo map: build/test commands, core invariants
-├── .cursor/
+├── .cursorignore                       # Blocks Desktop App from indexing local secrets/Postman exports
+├── .cursor/                            # Grok Build Desktop (renamed Cursor) — PRIMARY
 │   ├── BUGBOT.md                       # Automated PR review rules for Bugbot (~90s gate)
-│   └── worktrees.json                  # Worktree setup script (deps, .env) for parallel reviews/slices
-└── .grok/
-    ├── hooks.json                      # Deterministic guardrails (format, block secrets/force-push)
+│   ├── hooks.json                      # PreToolUse safety tripwire
+│   ├── hooks/safety-guard.mjs
+│   ├── tools/api-call.mjs              # Secret-safe host-allowlisted Postman API runner
+│   ├── local/                          # (gitignored) postman.env.json
+│   └── rules/
+│       ├── 00-workflow-core.mdc        # Always-apply (< 100 lines): gh CLI, ADO MCP, AB#, testing
+│       └── 10-stack-specific.mdc       # Glob-scoped (e.g., **/*.ts, **/*.cs) coding idioms
+└── .grok/                              # grok Terminal CLI/TUI
+    ├── hooks.json
+    ├── hooks/safety-guard.mjs
     ├── retros/inbox.md                 # (gitignored) 1-line friction notes for /sprint-retro
-    ├── rules/
-    │   ├── 00-workflow-core.mdc        # Always-apply (< 100 lines): gh CLI, ADO MCP, AB#, testing
-    │   └── 10-stack-specific.mdc       # Glob-scoped (e.g., **/*.ts, **/*.cs) coding idioms
-    ├── agents/                         # Model-pinned subagents (isolated fresh context)
-    │   ├── ticket-architect.md         # Opus 5.5 — read-only planning
-    │   ├── adversarial-reviewer.md     # Opposite model family (e.g., Grok 4.7 xhigh) — fresh review
-    │   ├── pr-reviewer-logic.md        # Read-only logic & ADO ticket fidelity
-    │   ├── pr-reviewer-security.md     # Read-only security, auth, migrations, perf
-    │   └── pr-reviewer-tests.md        # Read-only test quality & maintainability
-    └── skills/                         # On-demand slash-command playbooks (SKILL.md)
-        ├── ticket-plan/SKILL.md        # /ticket-plan <ADO_ID>
-        ├── self-review/SKILL.md        # /self-review [ADO_ID]
-        ├── create-pr/SKILL.md          # /create-pr <ADO_ID>
-        ├── review-pr/SKILL.md          # /review-pr <PR_NUMBER>
-        └── sprint-retro/SKILL.md       # /sprint-retro
+    └── rules/                          # Plain .md core rules only (CLI loads all *.md in full)
+        ├── 00-workflow-core.md
+        └── 05-coding-standards.md
 ```
 
 > [!IMPORTANT]
-> **How Skills Automagically Route Models (Skill → Subagent Delegation):**
-> In Grok Build, `SKILL.md` frontmatter handles discovery/gating (`name`, `description`, `paths`, `disable-model-invocation`, `allowed-tools`)—it does **not** directly switch your main chat's model. Instead, **pin the model inside `.grok/agents/<name>.md`**, and have your `SKILL.md` delegate to that subagent.
+> **How Skills Automatically Route Models (Skill → Subagent Delegation):**
+> `SKILL.md` frontmatter handles discovery/gating (`name`, `description`, `paths`, `disable-model-invocation`, `allowed-tools`)—it does **not** directly switch your main chat's model. Instead, **pin the model inside `~/.cursor/agents/<name>.md` (and `~/.grok/agents/<name>.md`)**, and have your `SKILL.md` delegate to that subagent.
 >
-> **Syntax Gotcha:** For Grok models in `.grok/agents/*.md`, always use `reasoning_effort=` (e.g., `grok-4.7[reasoning_effort=xhigh]`), **not** `effort=`. Unrecognized model/effort strings silently fall back to the parent session's model—always test a new subagent once to verify it launches on the intended model.
+> **Syntax Note:** In Desktop App subagent frontmatter (`.cursor/agents/*.md`), bracket effort uses `[effort=high]` / `[effort=xhigh]` (e.g., `grok-4.7[effort=xhigh]`), whereas `grok` CLI `config.toml` personas use a separate `reasoning_effort = "high"` key. Always verify exact model slugs against your model picker (`Ctrl + /`) because unrecognized strings silently fall back to the parent model.
 
 ---
 
-## 5. Custom Subagents (`.grok/agents/`)
+## 5. Custom Subagents (`~/.cursor/agents/` & `~/.grok/agents/`)
 
-### `.grok/agents/ticket-architect.md`
+### `agents/ticket-architect.md`
 ```markdown
 ---
 name: ticket-architect
@@ -168,21 +166,21 @@ You are a staff software architect. Never modify production code.
 Explore the codebase thoroughly, trace callers and contracts, flag ambiguities or migration risks, and return a concise file-by-file plan and test strategy aligned with the ADO work item's acceptance criteria.
 ```
 
-### `.grok/agents/adversarial-reviewer.md`
-*(Uses `grok-4.7[reasoning_effort=xhigh]` as the cross-model check when `Sonnet 5.5` / `Opus 5.5` wrote the code. Swap to `claude-opus-5.5` if Grok/Composer wrote the code.)*
+### `agents/adversarial-reviewer.md`
+*(Uses `grok-4.7[effort=xhigh]` as the cross-model check when `Sonnet 5.5` / `Opus 5.5` wrote the code. Swap to `claude-opus-5.5[effort=high]` if Grok/Composer wrote the code.)*
 
 ```markdown
 ---
 name: adversarial-reviewer
 description: Independent, skeptical staff engineer that audits local diffs against ADO acceptance criteria, correctness, security, and test coverage in a fresh context.
-model: grok-4.7[reasoning_effort=xhigh]
+model: grok-4.7[effort=xhigh]
 ---
 
 You are a skeptical staff engineer reviewing someone else's code for the first time. Do not assume the author's choices are right.
 Inspect the full git diff and linked ADO acceptance criteria. Focus strictly on high-signal defects—bugs, edge cases, breaking contracts, security/auth gaps, missing failure-path tests, and scope creep. Ignore style nitpicks handled by linters. Cite exact `file:line` locations.
 ```
 
-*(Optionally create `pr-reviewer-logic.md`, `pr-reviewer-security.md`, and `pr-reviewer-tests.md` in `.grok/agents/` with `model: grok-4.7[reasoning_effort=high]` or `claude-sonnet-5.5` for fast parallel peer PR reviews.)*
+*(Companion peer-review subagents `pr-reviewer-logic.md`, `pr-reviewer-security.md`, `pr-reviewer-tests.md`, and `ui-reviewer.md` follow the same pattern.)*
 
 ---
 

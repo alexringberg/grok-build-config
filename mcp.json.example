@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "ado": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@azure-devops/mcp",
+        "YOUR_ADO_ORG_NAME",
+        "-d",
+        "core",
+        "work",
+        "work-items",
+        "--authentication",
+        "azcli"
+      ]
+    }
+  }
+}
