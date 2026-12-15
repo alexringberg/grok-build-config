@@ -3,7 +3,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|run_terminal_cmd|Shell|Edit|Write|search_replace",
+        "matcher": "Bash|run_terminal_cmd|Shell|Read|Edit|Write|search_replace",
         "type": "command",
         "command": "node .grok/hooks/safety-guard.mjs",
         "timeout": 5,

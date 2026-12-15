@@ -34,6 +34,7 @@ sync_dir() {
 
 sync_dir "$REPO_ROOT/skills" "$GROK_HOME/skills" "skills"
 sync_dir "$REPO_ROOT/agents" "$GROK_HOME/agents" "agents"
+sync_dir "$REPO_ROOT/tools" "$GROK_HOME/tools" "tools"
 
 if [ "$INCLUDE_RULES" = true ]; then
   sync_dir "$REPO_ROOT/rules" "$GROK_HOME/rules" "rules"

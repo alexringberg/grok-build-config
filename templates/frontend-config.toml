@@ -1,0 +1,21 @@
+# Drop this into a FRONTEND repo at `.grok/config.toml` (NOT globally)
+# so backend .NET/AWS repos never pay for browser MCP tool schemas.
+#
+# Prerequisites in your approved Google Chrome (v144+):
+# 1. Open chrome://inspect/#remote-debugging and enable remote debugging.
+# 2. Sign in to your corporate app normally in Chrome.
+# 3. Click "Allow" once when chrome-devtools-mcp connects.
+#
+# Alternative (if your IT policy prefers a dedicated Chrome profile via Playwright):
+# [mcp_servers.playwright]
+# command = "npx"
+# args = ["-y", "@playwright/mcp@latest", "--browser=chrome", "--user-data-dir=C:/Users/YOUR_USER/.chrome-grok-profile"]
+
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = [
+  "-y",
+  "chrome-devtools-mcp@latest",
+  "--autoConnect"
+]
+startup_timeout_sec = 30

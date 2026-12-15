@@ -29,6 +29,7 @@ function Sync-Folder {
 
 Sync-Folder -Source (Join-Path $repoRoot "skills") -Destination (Join-Path $grokHome "skills") -Label "skills"
 Sync-Folder -Source (Join-Path $repoRoot "agents") -Destination (Join-Path $grokHome "agents") -Label "agents"
+Sync-Folder -Source (Join-Path $repoRoot "tools") -Destination (Join-Path $grokHome "tools") -Label "tools"
 
 if ($IncludeRules) {
     Sync-Folder -Source (Join-Path $repoRoot "rules") -Destination (Join-Path $grokHome "rules") -Label "rules"

@@ -18,13 +18,18 @@ grok-build-config/
 │   ├── create-pr/SKILL.md        # /create-pr <ADO_ID> (high-signal PR + AB# link via gh CLI)
 │   ├── review-pr/SKILL.md        # /review-pr <PR#> (3 parallel read-only subagents + ADO intent)
 │   ├── debug-datadog/SKILL.md    # /debug-datadog <query/ADO_ID> (live Datadog logs/traces -> code)
+│   ├── ui-review/SKILL.md        # /ui-review <URL/view> (isolated real-Chrome usability audit)
+│   ├── api-call/SKILL.md         # /api-call <endpoint/GQL> (secret-safe Postman {{var}} runner)
 │   └── sprint-retro/SKILL.md     # /sprint-retro (mines last 14d PR comments & prunes rule bloat)
 ├── agents/                       # Model-pinned subagents synced to ~/.grok/agents/
 │   ├── ticket-architect.md       # claude-opus-5.5
 │   ├── adversarial-reviewer.md   # grok-4.7[reasoning_effort=xhigh] (cross-model check)
+│   ├── ui-reviewer.md            # claude-sonnet-5.5 (scoped single-tab Chrome review)
 │   ├── pr-reviewer-logic.md      # grok-4.7[reasoning_effort=high]
 │   ├── pr-reviewer-security.md   # grok-4.7[reasoning_effort=high]
 │   └── pr-reviewer-tests.md      # claude-sonnet-5.5
+├── tools/
+│   └── api-call.mjs              # Secret-safe REST & GraphQL runner with Postman env support
 ├── rules/                        # Always-on core + glob-scoped stack rules (.mdc)
 │   ├── 00-workflow-core.mdc      # gh CLI, ADO MCP, AB#, verification, scope
 │   ├── 05-coding-standards.mdc   # Layering, minimal comments, 1-yr legacy gate, deprecation/expiry
@@ -35,10 +40,13 @@ grok-build-config/
 │   └── 50-datadog-observability.mdc # Metric cardinality, zero PII, trace-log correlation
 ├── hooks/                        # Deterministic PreToolUse safety guardrails
 │   ├── hooks.json
-│   └── safety-guard.mjs
+│   └── safety-guard.mjs          # Blocks force-push, destroy cmds, and AI reads of .grok/local/*
 ├── templates/                    # Per-repo drop-ins (not global)
 │   ├── AGENTS.md
 │   ├── BUGBOT.md
+│   ├── .cursorignore
+│   ├── api-vars.example.json
+│   ├── frontend-config.toml      # Frontend-only chrome-devtools-mcp --autoConnect config
 │   └── retro-inbox.md
 └── scripts/
     ├── sync-global.ps1           # Windows: syncs skills/ + agents/ into ~/.grok/
@@ -77,6 +85,14 @@ cd grok-build-config
 
 ### 3. Bootstrap Any Work Repository
 ```powershell
-.\scripts\init-repo.ps1 -TargetRepo C:\path\to\your-work-repo
+# Backend repo (.NET / AWS):
+.\scripts\init-repo.ps1 -TargetRepo C:\path\to\your-backend-repo
+
+# Frontend repo (React / AG Grid — also adds frontend-only Chrome DevTools MCP):
+.\scripts\init-repo.ps1 -TargetRepo C:\path\to\your-frontend-repo -IncludeChromeMcp
 ```
-Then customize `AGENTS.md` (build/test commands), drop 2–3 gold-standard modern file paths into `.grok/rules/05-coding-standards.mdc`, and add `.grok/retros/inbox.md` to the repo's `.gitignore`.
+Then:
+1. Add `.grok/local/` and `.grok/retros/inbox.md` to the repo's `.gitignore`.
+2. Export your Postman Environment JSON to `<repo>\.grok\local\postman.env.json` (or `~/.grok/local/postman.env.json`) so `/api-call` works via blind `{{placeholder}}` substitution.
+3. For frontend repos using `/ui-review`, enable `chrome://inspect/#remote-debugging` in Chrome (v144+) and stay signed in to your app normally.
+4. Customize `AGENTS.md` and drop 2–3 gold-standard modern paths into `.grok/rules/05-coding-standards.mdc`.

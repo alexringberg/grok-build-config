@@ -11,7 +11,6 @@ try {
   process.exit(0);
 }
 
-const toolName = String(payload.toolName || payload.tool_name || "");
 const input = payload.toolInput || payload.tool_input || {};
 
 function deny(reason) {
@@ -19,20 +18,22 @@ function deny(reason) {
   process.exit(2);
 }
 
-// 1. Block editing sensitive secret/prod config files
+// 1. Block reading OR editing sensitive secret/prod/local Postman files
 const targetPath = String(input.file_path || input.path || input.TargetFile || "").replace(/\\/g, "/");
 if (targetPath) {
   const blockedFiles = [
     /(^|\/)\.env($|\.(?!example|sample|template))/i,
+    /(^|\/)\.grok\/local\//i,
+    /postman.*env.*\.json$/i,
     /appsettings\.Production\.json$/i,
     /\.pem$|\.key$|\.pfx$/i,
   ];
   if (blockedFiles.some((re) => re.test(targetPath))) {
-    deny(`Blocked modification of sensitive file: ${targetPath}`);
+    deny(`Blocked direct AI access to sensitive file: ${targetPath}. Use .grok/tools/api-call.mjs with {{placeholders}} instead.`);
   }
 }
 
-// 2. Block destructive shell / Git / AWS / IaC commands
+// 2. Block destructive shell / Git / AWS / IaC commands AND shell reads of local Postman secrets
 const cmd = String(input.command || input.CommandLine || "");
 if (cmd) {
   const blockedCommands = [
@@ -42,6 +43,7 @@ if (cmd) {
     { re: /\b(cdk|terraform|tofu)\s+destroy\b/i, msg: "Destructive IaC destroy commands are blocked." },
     { re: /\baws\s+\S+\s+delete-[a-z0-9-]+\b/i, msg: "Destructive AWS CLI delete commands are blocked." },
     { re: /\baws\s+s3\s+(rb|rm)\b/i, msg: "Destructive AWS S3 removal commands are blocked." },
+    { re: /\b(cat|type|Get-Content|more|less|head|tail|gc)\b.*(\.grok[\\/]+local|postman.*env.*\.json|\.env\b(?!\.example))/i, msg: "Reading local secret/Postman files into shell stdout is blocked. Use node .grok/tools/api-call.mjs --list-vars or {{placeholders}}." },
   ];
 
   for (const rule of blockedCommands) {
