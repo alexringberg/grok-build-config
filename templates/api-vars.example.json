@@ -1,5 +1,7 @@
 {
   "ALLOWED_HOSTS": "localhost,127.0.0.1,*.dev.yourcompany.com",
+  "SECRET_VARS": "",
+  "PUBLIC_VARS": "",
   "baseUrl": "",
   "graphqlUrl": "",
   "bearerToken": "",

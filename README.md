@@ -5,9 +5,10 @@ Portable setup for **Grok Build** (both the **Desktop App**—renamed Cursor—a
 > For deep-dive model economics, budget pacing, and session hygiene, see **[PLAYBOOK.md](./PLAYBOOK.md)**.
 
 ### How Grok Build Loads Configs (Important!)
-Grok Build is two programs that read different paths—our scripts automatically populate **both**:
-- **Desktop App (renamed Cursor):** reads `~/.cursor/mcp.json`, `~/.cursor/{skills,agents}/`, `.cursor/rules/*.mdc`, `.cursor/hooks.json`, and `.cursor/BUGBOT.md`.
-- **`grok` Terminal CLI/TUI:** reads `~/.grok/config.toml`, `~/.grok/{skills,agents}/`, `.grok/rules/*.md` *(plain Markdown—it ignores `.mdc`)*, `.grok/hooks.json`, and root `AGENTS.md`.
+Grok Build Desktop and the integrated CLI (`grok-build` / `cursor`) share `.cursor/` paths cleanly:
+- **Grok Build Desktop & integrated CLI:** read `~/.cursor/mcp.json`, `~/.cursor/cli-config.json`, `~/.cursor/{skills,agents}/` (Desktop), project `.cursor/{rules/*.mdc,agents/*.md,hooks.json,mcp.json,BUGBOT.md}`, and root `AGENTS.md`.
+- **Legacy standalone `grok` TUI (opt-in):** only it reads `.grok/rules/*.md`, and it loads every file there in full on every session (it ignores `globs`). So the scripts write nothing to `.grok/` unless you pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli`, and even then mirror only the two core rules. The TUI also reads `.cursor/hooks.json`, after you run `/hooks-trust` once per repo.
+- **Project-level subagents:** Because the CLI and cloud agents only read `<repo>/.cursor/agents/` (not `~/.cursor/agents/`), `init-repo.*` installs all 7 read-only subagents into `<repo>/.cursor/agents/` as well.
 
 ---
 
@@ -25,7 +26,7 @@ Install once on your machine:
 ## Full Setup Guide (~10 Minutes)
 
 ### Step 1: Clone & Sync Global Skills, Subagents, and Tools
-Installs your 8 slash-command skills, 6 model-pinned subagents, and `api-call.mjs` into **both** `~/.cursor/` (Desktop App) and `~/.grok/` (CLI).
+Installs your 8 slash-command skills, 7 model-pinned read-only subagents, and `api-call.mjs` into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
 
 **Windows (PowerShell):**
 ```powershell
@@ -76,7 +77,7 @@ Restart and complete OAuth when prompted (or pass `DD_API_KEY` / `DD_APPLICATION
 ---
 
 ### Step 4: Bootstrap Any Work Repository
-Installs Desktop rules (`.cursor/rules/*.mdc`), CLI core rules (`.grok/rules/*.md`), safety hooks, `api-call.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`**.
+Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.cursor/agents/*.md`), `preToolUse` safety hooks (`.cursor/hooks.json` + `.cursor/hooks/safety-guard.mjs`), `api-call.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, `.grok/retros/inbox.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, `.grok/plans/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`** (worktree-safe).
 
 **Windows (PowerShell):**
 ```powershell
@@ -97,9 +98,9 @@ Installs Desktop rules (`.cursor/rules/*.mdc`), CLI core rules (`.grok/rules/*.m
 ```
 
 Then do these **3 quick repo customizations**:
-1. **Customize 2 files** for your repo:
-   - `AGENTS.md`: set your exact `dotnet test`, `typecheck`, `lint`, and IaC diff commands.
-   - `.cursor/rules/05-coding-standards.mdc`: paste 2–3 paths to your cleanest modern slices (REST, GraphQL, AG Grid) and one example of your team's deprecation attribute/tag syntax.
+1. **Customize `AGENTS.md`** (the only per-repo file you edit; `init-repo` never overwrites it): set your exact `dotnet test`, `typecheck`, `lint`, and IaC diff commands, paste 2–3 paths to your cleanest modern slices (REST, GraphQL, AG Grid), and one real example of your team's deprecation attribute/tag syntax.
+   - `.cursor/rules/` and `.cursor/agents/` are **managed files**: `init-repo` overwrites them on every run, so change them here in `grok-build-config` and re-run it.
+   - *Repos set up before this change:* copy the *Gold-Standard Reference Examples* and *Deprecation Syntax* sections from `templates/AGENTS.md` into the repo's `AGENTS.md`, and move anything you added to `05-coding-standards.mdc` there **before** re-running `init-repo`.
 2. **Postman API calls (`/api-call`):** Export your Postman Environment JSON to `<repo>/.cursor/local/postman.env.json` (or `~/.cursor/local/postman.env.json`) and add an `ALLOWED_HOSTS` variable (e.g., `localhost,*.dev.yourcompany.com`).
    - *Security model:* `api-call.mjs` defaults strictly to `localhost`/`127.0.0.1`/`::1`, refuses requests to any unlisted host, disables automatic redirects (`redirect: "manual"`), redacts secret values from output, and blocks prod writes. `.cursorignore` + `safety-guard.mjs` act as additional tripwires against direct file reads.
 3. **Real-Chrome UI review (`/ui-review`):** In Chrome (v144+), open `chrome://inspect/#remote-debugging`, enable remote debugging, sign into your corporate app normally, and click **Allow** once when Grok attaches.
@@ -111,10 +112,10 @@ Then do these **3 quick repo customizations**:
 ## Daily Workflow Cheat Sheet
 
 ### How to Run a Ticket (The 2-Chat Hybrid)
-1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → review/edit `plan.md` → **close Chat 1**.
+1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → review/edit the plan it saves to `.grok/plans/AB<id>.md` (gitignored, one per ticket) → **close Chat 1**.
 2. **Chat 2 — Build, Audit & PR (`Claude Sonnet 5.5`, or `Composer 2.5` for chores):**
-   - Start a fresh chat: *"Read `plan.md` and implement step by step, running tests as we go."*
-   - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(spawns an isolated cross-model `Grok 4.7` subagent!)*.
+   - Start a fresh chat: *"Read `.grok/plans/AB<id>.md` and implement step by step, running tests as we go."*
+   - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(spawns an isolated reviewer from the other model family: Grok 4.7 for Claude-written code, Opus 5.5 for Grok/Composer-written code)*.
    - Fix anything flagged, run `/ui-review <URL/view>` (if frontend) or `/api-call` (if API), then run `/create-pr <ADO_ID>`.
 
 **Start a New Chat immediately when:** switching Plan → Build, switching tickets/PRs, hitting 2 failed fix attempts in a row, crossing ~50–60% context, or returning from a 15–30 min break on a big thread.
@@ -123,9 +124,9 @@ Then do these **3 quick repo customizations**:
 
 | Command | Purpose | Model Used |
 | :--- | :--- | :--- |
-| `/ticket-plan <ADO_ID>` | Pull ADO ticket, check >1-yr legacy & deprecation gates, write `plan.md` | **`Opus 5.5`** (`ticket-architect` subagent) |
-| *(Daily coding chat)* | Implement `plan.md`, write tests, debug | **`Sonnet 5.5`** default / **`Composer 2.5`** chores |
-| `/self-review [ADO_ID]` | Isolated pre-PR audit against ADO acceptance criteria & standards | **`Grok 4.7 (xhigh)`** (`adversarial-reviewer`) |
+| `/ticket-plan <ADO_ID>` | Pull ADO ticket, check >1-yr legacy & deprecation gates, save plan to `.grok/plans/AB<id>.md` | **`Opus 5.5`** (`ticket-architect` subagent) |
+| *(Daily coding chat)* | Implement the plan, write tests, debug | **`Sonnet 5.5`** default / **`Composer 2.5`** chores |
+| `/self-review [ADO_ID]` | Isolated pre-PR audit against ADO acceptance criteria & standards | **`Grok 4.7 (xhigh)`** (`adversarial-reviewer`) for Claude-written code; **`Opus 5.5 (high)`** (`adversarial-reviewer-claude`) for Grok/Composer-written code |
 | `/create-pr <ADO_ID>` | Draft high-signal PR description + `AB#` link and open via `gh` CLI | **`Composer 2.5`** / **`Sonnet 5.5`** |
 | `/review-pr <PR#>` | Peer PR review via `gh` + ADO ticket + 3 parallel read-only subagents | **`Opus 5.5`** or **`Grok 4.7 (high)`** |
 | `/ui-review <URL/view>` | Scoped single-tab Chrome visual, AG Grid, console & network audit | **`Sonnet 5.5`** (`ui-reviewer` subagent) |
@@ -146,6 +147,7 @@ Then do these **3 quick repo customizations**:
   # macOS / Linux
   cd grok-build-config && git pull && ./scripts/sync-global.sh
   ```
+- **Changed the hook, `api-call.mjs`, or a script?** Run `node --test` from this repo (no install needed). CI runs the same tests on every push on Ubuntu, macOS (stock bash 3.2) and Windows (PowerShell 5.1).
 - **Compound quality every 1–2 weeks:** Drop 1-line friction notes into `.grok/retros/inbox.md` as they happen, then run `/sprint-retro` to turn real PR review feedback into tighter rules/hooks while pruning stale instructions.
 
 ---
@@ -155,9 +157,12 @@ Then do these **3 quick repo customizations**:
 | Symptom | Fix |
 | :--- | :--- |
 | ADO MCP fails to fetch tickets | Run `az login`, verify `~/.cursor/mcp.json` (Desktop) or `~/.grok/config.toml` (CLI), and restart. |
-| Custom subagent uses wrong model | Check exact model slug in the Grok Build model picker (`Ctrl + /`). Desktop subagents use `[effort=high]` (e.g., `grok-4.7[effort=xhigh]`); CLI `config.toml` personas use `reasoning_effort = "high"`. |
+| Custom subagent uses wrong model | Check exact model slug in `~/.grok/build-desktop/model-catalog.json` or the model picker (`Ctrl + /`). Use hyphenated catalog slugs like `grok-4.7-xhigh`, `grok-4.7-high`, `claude-opus-5-5`, `claude-opus-5-5-high`, and `claude-sonnet-5-5`; dot versions (`claude-opus-5.5`) are not valid. Bracket options (`[effort=high]`) are documented but their names vary by model family, so prefer the slugs. The catalog is per account, so check it on each machine; then confirm the model in the usage dashboard after one run. |
 | `/ui-review` can't attach to Chrome | Confirm Chrome v144+, enable `chrome://inspect/#remote-debugging`, and click **Allow** on the prompt. |
 | `/api-call` blocked a host | Add your dev/staging domain to `ALLOWED_HOSTS` inside `.cursor/local/postman.env.json` (run `--list-vars` to inspect). |
+| `/api-call` redacts a value that isn't secret (or shows one that is) | `--list-vars` shows names only, with a `treatedAsSecret` list. Add comma-separated names to `PUBLIC_VARS` (never redacted, unless Postman marks them `secret`) or `SECRET_VARS` (always redacted) in the env file. |
+| Safety hook blocks a command it shouldn't | Edit `hooks/safety-guard.mjs` here, add a case to `test/safety-guard.test.mjs`, run `node --test`, then re-run `init-repo`. |
+| Hooks don't run in the standalone `grok` TUI | Run `/hooks-trust` once in that repo. |
 
 ---
 
@@ -168,12 +173,14 @@ grok-build-config/
 ├── PLAYBOOK.md            # Deep-dive model strategy, $200/mo budget math & workflows
 ├── mcp.json.example       # Template for Desktop App (~/.cursor/mcp.json)
 ├── config.toml.example    # Template for grok CLI (~/.grok/config.toml)
-├── .gitattributes         # Enforces LF line endings on *.sh and *.mjs for macOS/Linux
+├── .gitattributes         # Enforces LF line endings on *.sh, *.mjs, *.mdc, *.md, and *.json
 ├── skills/                # 8 slash-command skills (<skill-name>/SKILL.md)
-├── agents/                # 6 model-pinned subagents synced to ~/.cursor/agents & ~/.grok/agents
+├── agents/                # 7 model-pinned read-only subagents synced to ~/.cursor/agents & repo .cursor/agents
 ├── rules/                 # 2 always-on rules + 5 glob-scoped stack rules (.mdc)
 ├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner)
 ├── hooks/                 # hooks.json + safety-guard.mjs (tripwire for secrets & destructive cmds)
 ├── templates/             # Per-repo templates (AGENTS.md, BUGBOT.md, .cursorignore, frontend MCPs)
-└── scripts/               # sync-global.ps1/.sh and init-repo.ps1/.sh (Windows + macOS/Linux)
+├── scripts/               # sync-global.ps1/.sh and init-repo.ps1/.sh (Windows + macOS/Linux)
+├── test/                  # node --test suites for safety-guard.mjs and api-call.mjs
+└── .github/workflows/     # CI: runs the tests on Ubuntu, macOS & Windows (Node 20 & 22)
 ```

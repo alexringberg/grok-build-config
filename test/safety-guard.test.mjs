@@ -1,0 +1,142 @@
+// Runs hooks/safety-guard.mjs the way Grok Build does (JSON on stdin) and checks each decision.
+// Add a case here whenever you change a rule: `node --test` from the repo root.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const HOOK = fileURLToPath(new URL("../hooks/safety-guard.mjs", import.meta.url));
+
+function runHook(stdin) {
+  const res = spawnSync(process.execPath, [HOOK], { input: stdin, encoding: "utf8", timeout: 10000 });
+  assert.equal(res.status, 0, `hook should always exit 0 (stderr: ${res.stderr})`);
+  return JSON.parse(res.stdout.trim());
+}
+
+const shell = (command) => JSON.stringify({ tool_name: "Shell", tool_input: { command } });
+const file = (tool, filePath) => JSON.stringify({ tool_name: tool, tool_input: { file_path: filePath } });
+const grep = (p) => JSON.stringify({ tool_name: "Grep", tool_input: { pattern: "token", path: p } });
+
+const API = "node .cursor/tools/api-call.mjs";
+
+const cases = [
+  // Fail closed on malformed input
+  ["empty payload", "", "deny"],
+  ["invalid JSON", "{not json", "deny"],
+
+  // File tools: secrets
+  ["Read Postman env (Windows path)", file("Read", "C:\\repo\\.cursor\\local\\postman.env.json"), "deny"],
+  ["Read .env", file("Read", "src/.env"), "deny"],
+  ["Read .env.local", file("Read", ".env.local"), "deny"],
+  ["Read .env.example", file("Read", ".env.example"), "allow"],
+  ["Read private key", file("Read", "certs/server.pem"), "deny"],
+  ["Read ~/.aws/credentials", file("Read", "/Users/me/.aws/credentials"), "deny"],
+  ["Grep inside .cursor/local", grep(".cursor/local"), "deny"],
+  ["Grep inside .grok/local", grep(".grok/local/"), "deny"],
+  ["Grep src", grep("src/"), "allow"],
+
+  // File tools: guardrails
+  ["Edit .cursor/hooks.json", file("Edit", ".cursor/hooks.json"), "deny"],
+  ["Write safety-guard.mjs", file("Write", ".cursor/hooks/safety-guard.mjs"), "deny"],
+  ["Edit api-call.mjs", file("Edit", ".cursor/tools/api-call.mjs"), "deny"],
+  ["Read .cursor/hooks.json", file("Read", ".cursor/hooks.json"), "allow"],
+  ["Edit source file", file("Edit", "src/app.ts"), "allow"],
+  ["Write ticket plan", file("Write", ".grok/plans/AB12345.md"), "allow"],
+
+  // Shell: everyday commands
+  ["git status", shell("git status"), "allow"],
+  ["dotnet test", shell("dotnet test --no-build"), "allow"],
+  ["cat hooks.json", shell("cat .cursor/hooks.json"), "allow"],
+  ["rm single file", shell("rm build.log"), "allow"],
+  ["aws read-only", shell("aws --profile dev s3 ls"), "allow"],
+
+  // Shell: secrets and guardrails
+  ["cat Postman env", shell("cat .cursor/local/postman.env.json"), "deny"],
+  ["quote-split secret path", shell('cat .cur""sor/local/postman.env.json'), "deny"],
+  ["source .env", shell("source .env && npm start"), "deny"],
+  ["overwrite hooks.json", shell("echo {} > .cursor/hooks.json"), "deny"],
+  ["delete safety-guard", shell("rm .cursor/hooks/safety-guard.mjs"), "deny"],
+
+  // Shell: api-call.mjs
+  ["api-call GET", shell(`${API} --url "{{baseUrl}}/orders"`), "allow"],
+  ["api-call URL with &", shell(`${API} --url "{{baseUrl}}/orders?a=1&b=2"`), "allow"],
+  ["api-call --body-file env", shell(`${API} -X POST --url "{{baseUrl}}/x" --body-file .cursor/local/postman.env.json`), "deny"],
+  ["api-call --body-file=env", shell(`${API} -X POST --url "{{baseUrl}}/x" --body-file=.cursor/local/postman.env.json`), "deny"],
+  ["api-call --vars @env", shell(`${API} --url "{{baseUrl}}/graphql" --graphql "{ a }" --vars @.cursor/local/postman.env.json`), "deny"],
+  ["api-call --env-file outside local", shell(`${API} --url "{{baseUrl}}/x" --env-file secrets/prod.json`), "deny"],
+  ["api-call --env-file inside local", shell(`${API} --url "{{baseUrl}}/x" --env-file .cursor/local/staging.json`), "allow"],
+  ["api-call --allow-prod-write", shell(`${API} -X POST --url "{{prodUrl}}/x" --allow-prod-write`), "ask"],
+  [
+    "api-call --allow-prod-write + secret body file (deny beats ask)",
+    shell(`${API} -X POST --url "{{prodUrl}}/x" --allow-prod-write --body-file .cursor/local/postman.env.json`),
+    "deny",
+  ],
+
+  // Shell: git
+  ["push --force", shell("git push --force"), "deny"],
+  ["push -f", shell("git push -f origin main"), "deny"],
+  ["push -fu", shell("git push -fu origin feature/x"), "deny"],
+  ["push --force-with-lease", shell("git push --force-with-lease"), "deny"],
+  ["push +refspec", shell("git push origin +main"), "deny"],
+  ["push -d", shell("git push -d origin old-branch"), "deny"],
+  ["push --delete", shell("git push origin --delete old-branch"), "deny"],
+  ["push :ref", shell("git push origin :old-branch"), "deny"],
+  ["push with -C global flag", shell("git -C ../repo push --force"), "deny"],
+  ["push branch ending in -f", shell("git push origin feature/AB-12-f"), "allow"],
+  ["push branch ending in -d", shell("git push -u origin fix/add-d"), "allow"],
+  ["push -u", shell("git push -u origin feature/x"), "allow"],
+  ["reset --hard", shell("git reset --hard HEAD~1"), "deny"],
+  ["clean -fd", shell("git clean -fd"), "deny"],
+  ["clean -xdf", shell("git clean -xdf"), "deny"],
+  ["clean dry run on path with -f", shell("git clean -n src/my-folder"), "allow"],
+  ["branch -D", shell("git branch -D feature/x"), "deny"],
+
+  // Shell: SQL, search false positives
+  ["grep for DROP TABLE", shell('grep -rn "DROP TABLE" src/'), "allow"],
+  ["rg for TRUNCATE TABLE", shell('rg "TRUNCATE TABLE" migrations'), "allow"],
+  ["git log --grep TRUNCATE", shell('git log --grep="TRUNCATE TABLE"'), "allow"],
+  ["psql DROP TABLE", shell('psql -c "DROP TABLE users"'), "deny"],
+  ["grep piped into psql DROP", shell('grep x file | psql -c "DROP TABLE users"'), "deny"],
+  ["sqlcmd TRUNCATE", shell('sqlcmd -Q "TRUNCATE TABLE Orders"'), "deny"],
+
+  // Shell: filesystem, IaC, cloud
+  ["rm -rf", shell("rm -rf node_modules"), "deny"],
+  ["rm -r -f", shell("rm -r -f dist"), "deny"],
+  ["Remove-Item -Recurse -Force", shell("Remove-Item -Recurse -Force dist"), "deny"],
+  ["rd /s /q", shell("rd /s /q dist"), "deny"],
+  ["terraform destroy", shell("terraform destroy -auto-approve"), "deny"],
+  ["cdk destroy", shell("npx cdk destroy MyStack"), "deny"],
+  ["ef database drop", shell("dotnet ef database drop --force"), "deny"],
+  ["aws terminate", shell("aws --profile dev ec2 terminate-instances --instance-ids i-123"), "deny"],
+  ["aws s3 rm", shell("aws s3 rm s3://bucket/key --recursive"), "deny"],
+];
+
+for (const [name, stdin, expected] of cases) {
+  test(`${expected.toUpperCase()}: ${name}`, () => {
+    const out = runHook(stdin);
+    assert.equal(out.permission, expected, `got ${JSON.stringify(out)}`);
+    if (expected === "deny") {
+      // The standalone grok TUI reads decision/reason; the desktop app reads permission/agent_message.
+      assert.equal(out.decision, "deny");
+      assert.ok(out.reason && out.agent_message && out.user_message);
+    }
+    if (expected === "ask") {
+      assert.ok(out.agent_message && out.user_message);
+    }
+  });
+}
+
+test("ASK: WriteShellStdin cannot be inspected", () => {
+  const out = runHook(JSON.stringify({ tool_name: "WriteShellStdin", tool_input: { text: "y\n" } }));
+  assert.equal(out.permission, "ask");
+});
+
+test("hooks.json matcher covers every tool the guard inspects", async () => {
+  const fs = await import("node:fs");
+  const config = JSON.parse(fs.readFileSync(new URL("../hooks/hooks.json", import.meta.url), "utf8"));
+  const matcher = config.hooks.preToolUse[0].matcher.split("|");
+  for (const tool of ["Shell", "Bash", "Read", "Write", "Edit", "Delete", "Grep", "WriteShellStdin"]) {
+    assert.ok(matcher.includes(tool), `matcher is missing ${tool}`);
+  }
+  assert.equal(config.hooks.preToolUse[0].failClosed, true);
+});

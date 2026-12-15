@@ -1,9 +1,9 @@
 {
   "version": 1,
   "hooks": {
-    "PreToolUse": [
+    "preToolUse": [
       {
-        "matcher": "Bash|run_terminal_cmd|Shell|Read|Edit|Write|search_replace",
+        "matcher": "Shell|Bash|run_terminal_cmd|WriteShellStdin|Read|Write|Edit|Delete|Grep|search_replace|StrReplace|MultiStrReplace",
         "type": "command",
         "command": "node .cursor/hooks/safety-guard.mjs",
         "timeout": 5,

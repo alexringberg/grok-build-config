@@ -26,5 +26,5 @@ startup_timeout_sec = 30
 # Optional Datadog MCP (requires Datadog Org Settings -> Preferences -> MCP Access enabled).
 # Adjust domain for your Datadog site (e.g., mcp.datadoghq.eu, mcp.us5.datadoghq.com).
 # [mcp_servers.datadog]
-# type = "http"
+# (No "type" key: the grok TUI infers HTTP transport from "url".)
 # url = "https://mcp.datadoghq.com/v1/mcp"

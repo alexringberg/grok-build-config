@@ -15,7 +15,7 @@ Run biweekly on `Claude Opus 5.5 (high)`. Do NOT apply edits until the user appr
 2. **Rework / Fixup Commits:**
    - `git log --author="$(git config user.name)" --since="14 days ago" --oneline` to find fixups, reverts, or repeated churn on the same files.
 3. **Captured Friction Notes & Existing Config:**
-   - Read `.grok/retros/inbox.md` (if present) plus `.cursor/rules/`, `.grok/rules/`, `.cursor/hooks.json`, `.cursor/BUGBOT.md`, and global `~/.cursor/skills/` + `~/.cursor/agents/`.
+   - Read `.grok/retros/inbox.md` (if present) plus `.cursor/rules/`, `.cursor/agents/`, `.cursor/hooks.json`, `.cursor/BUGBOT.md`, and global `~/.cursor/skills/` + `~/.cursor/agents/`.
 
 ## 2. Cluster Recurring Root Causes
 Group into actionable patterns (ignore one-off typos/subjective style nits):

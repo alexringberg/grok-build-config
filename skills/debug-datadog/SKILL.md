@@ -25,4 +25,4 @@ Output:
 3. **Recommended Fix & Regression Test:** Minimal, safe fix + test that reproduces the exact bug.
 4. **Observability Follow-Up:** Any missing structured log field, span error tag, or monitor improvement (respecting Datadog low-cardinality metric rules).
 
-Ask the user whether to turn this brief into a full `plan.md` (via `/ticket-plan`) and implement the fix.
+Ask the user whether to turn this brief into a full ticket plan (via `/ticket-plan`, saved to `.grok/plans/AB<id>.md`) and implement the fix.

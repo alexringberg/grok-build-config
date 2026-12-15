@@ -1,26 +1,41 @@
 <#
 .SYNOPSIS
-Installs project-scoped rules, safety hooks, API runner, Bugbot rules, .cursorignore,
-and AGENTS.md into a target repository for BOTH Grok Build Desktop (.cursor/) and grok CLI (.grok/).
-Automatically updates .gitignore (and .git/info/exclude) so local secrets cannot be committed.
+Installs project-scoped rules, read-only subagents, safety hooks, API runner, Bugbot rules,
+.cursorignore, and AGENTS.md into a target repository for Grok Build Desktop and integrated CLI (.cursor/).
+Automatically updates .gitignore and git info/exclude (worktree-safe) so local secrets cannot be committed.
+Pass -IncludeLegacyGrokCli only if you also use the standalone legacy `grok` TUI.
 
 .EXAMPLE
 .\scripts\init-repo.ps1 -TargetRepo C:\dev\my-dotnet-repo
 .\scripts\init-repo.ps1 -TargetRepo C:\dev\my-react-repo -IncludeChromeMcp
 .\scripts\init-repo.ps1 -TargetRepo C:\dev\my-work-repo -Force
+.\scripts\init-repo.ps1 -TargetRepo C:\dev\my-work-repo -IncludeLegacyGrokCli
 #>
 param(
     [Parameter(Mandatory = $true)]
     [string]$TargetRepo,
     [switch]$IncludeChromeMcp,
+    [switch]$IncludeLegacyGrokCli,
     [switch]$Force
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-if (-not (Test-Path $TargetRepo)) {
-    throw "TargetRepo does not exist: $TargetRepo"
+if (-not (Test-Path -LiteralPath $TargetRepo -PathType Container)) {
+    throw "TargetRepo does not exist or is not a directory: $TargetRepo"
+}
+
+$TargetRepo = (Resolve-Path -LiteralPath $TargetRepo).Path
+
+function Write-Utf8NoBom {
+    param([string]$FilePath, [string]$Content)
+    $parentDir = Split-Path -Parent $FilePath
+    if ($parentDir -and (-not (Test-Path -LiteralPath $parentDir -PathType Container))) {
+        New-Item -ItemType Directory -Force -Path $parentDir | Out-Null
+    }
+    [System.IO.File]::WriteAllText($FilePath, $Content, $utf8NoBom)
 }
 
 function Strip-Frontmatter {
@@ -30,64 +45,107 @@ function Strip-Frontmatter {
 
 function Ensure-IgnoreEntries {
     param([string]$FilePath, [string[]]$Entries)
-    $existing = @()
-    if (Test-Path $FilePath) {
-        $existing = Get-Content -Path $FilePath
+    $raw = ""
+    $existingLines = @()
+    if (Test-Path -LiteralPath $FilePath -PathType Leaf) {
+        $raw = [System.IO.File]::ReadAllText($FilePath)
+        $existingLines = $raw -split "\r?\n"
     }
     $toAdd = @()
     foreach ($entry in $Entries) {
-        if (-not ($existing -contains $entry)) {
+        $found = $false
+        foreach ($line in $existingLines) {
+            if ($line -ceq $entry) {
+                $found = $true
+                break
+            }
+        }
+        if (-not $found) {
             $toAdd += $entry
         }
     }
     if ($toAdd.Count -gt 0) {
-        $parentDir = Split-Path -Parent $FilePath
-        if ($parentDir -and (-not (Test-Path $parentDir))) {
-            New-Item -ItemType Directory -Force -Path $parentDir | Out-Null
+        $eol = if ($raw.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $prefix = ""
+        if ($raw.Length -gt 0 -and (-not $raw.EndsWith("`n"))) {
+            $prefix = $eol
         }
-        $block = @("", "# Grok Build / Cursor local secrets & retro inbox") + $toAdd
-        Add-Content -Path $FilePath -Value $block -Encoding UTF8
+        $block = $prefix + $eol + "# Grok Build / Cursor local secrets, ticket plans & retro inbox" + $eol + ($toAdd -join $eol) + $eol
+        Write-Utf8NoBom -FilePath $FilePath -Content ($raw + $block)
         Write-Host "[OK] Added ignore entries to $FilePath : $($toAdd -join ', ')"
     }
 }
 
-# Target directories: Desktop App (.cursor/) AND grok CLI (.grok/)
+function Resolve-GitExcludePath {
+    param([string]$RepoDir)
+    $gitPath = Join-Path $RepoDir ".git"
+    if (-not (Test-Path -LiteralPath $gitPath)) {
+        return $null
+    }
+    $gitCmd = Get-Command git -ErrorAction SilentlyContinue
+    if ($gitCmd) {
+        $resolved = (& git -C $RepoDir rev-parse --git-path info/exclude 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $resolved) {
+            $candidate = $resolved.Trim()
+            if (-not [System.IO.Path]::IsPathRooted($candidate)) {
+                $candidate = Join-Path $RepoDir $candidate
+            }
+            return $candidate
+        }
+    }
+    if (Test-Path -LiteralPath $gitPath -PathType Container) {
+        return Join-Path $gitPath "info\exclude"
+    }
+    return $null
+}
+
+# Target directories: Grok Build Desktop & integrated CLI (.cursor/) + retro inbox (.grok/retros/)
 $targetCursor = Join-Path $TargetRepo ".cursor"
 $targetCursorRules = Join-Path $targetCursor "rules"
+$targetCursorAgents = Join-Path $targetCursor "agents"
 $targetCursorHooks = Join-Path $targetCursor "hooks"
 $targetCursorTools = Join-Path $targetCursor "tools"
 $targetCursorLocal = Join-Path $targetCursor "local"
 
 $targetGrok = Join-Path $TargetRepo ".grok"
-$targetGrokRules = Join-Path $targetGrok "rules"
-$targetGrokHooks = Join-Path $targetGrok "hooks"
-$targetGrokTools = Join-Path $targetGrok "tools"
-$targetGrokLocal = Join-Path $targetGrok "local"
 $targetGrokRetros = Join-Path $targetGrok "retros"
 
 New-Item -ItemType Directory -Force -Path `
-    $targetCursorRules, $targetCursorHooks, $targetCursorTools, $targetCursorLocal, `
-    $targetGrokRules, $targetGrokHooks, $targetGrokTools, $targetGrokLocal, $targetGrokRetros | Out-Null
+    $targetCursorRules, $targetCursorAgents, $targetCursorHooks, $targetCursorTools, $targetCursorLocal, `
+    $targetGrokRetros | Out-Null
 
-# 1. Grok Build Desktop (.cursor/): all 7 glob-scoped .mdc rules + hooks + api-call tool
-Copy-Item -Path (Join-Path $repoRoot "rules\*") -Destination $targetCursorRules -Force
-Copy-Item -Path (Join-Path $repoRoot "hooks\hooks.json") -Destination (Join-Path $targetCursor "hooks.json") -Force
-Copy-Item -Path (Join-Path $repoRoot "hooks\safety-guard.mjs") -Destination (Join-Path $targetCursorHooks "safety-guard.mjs") -Force
-Copy-Item -Path (Join-Path $repoRoot "tools\api-call.mjs") -Destination (Join-Path $targetCursorTools "api-call.mjs") -Force
-Write-Host "[OK] Installed Desktop App rules (.mdc), safety hook, and api-call.mjs -> $targetCursor"
-
-# 2. grok CLI (.grok/): plain .md core rules (frontmatter stripped) + hooks + api-call tool
-foreach ($coreFile in @("00-workflow-core.mdc", "05-coding-standards.mdc")) {
-    $srcPath = Join-Path (Join-Path $repoRoot "rules") $coreFile
-    $dstName = [System.IO.Path]::ChangeExtension($coreFile, ".md")
-    $plain = Strip-Frontmatter (Get-Content -Raw -Path $srcPath)
-    Set-Content -Path (Join-Path $targetGrokRules $dstName) -Value $plain -Encoding UTF8
+# 1. Grok Build Desktop & CLI (.cursor/): .mdc rules, read-only project subagents, preToolUse hook, api-call tool.
+#    These are MANAGED files and are overwritten on every run. Repo-specific content belongs in AGENTS.md.
+Get-ChildItem -LiteralPath (Join-Path $repoRoot "rules") -Filter "*.mdc" -File | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $targetCursorRules $_.Name) -Force
 }
-$cliHooks = (Get-Content -Raw -Path (Join-Path $repoRoot "hooks\hooks.json")).Replace(".cursor/hooks/safety-guard.mjs", ".grok/hooks/safety-guard.mjs")
-Set-Content -Path (Join-Path $targetGrok "hooks.json") -Value $cliHooks -Encoding UTF8
-Copy-Item -Path (Join-Path $repoRoot "hooks\safety-guard.mjs") -Destination (Join-Path $targetGrokHooks "safety-guard.mjs") -Force
-Copy-Item -Path (Join-Path $repoRoot "tools\api-call.mjs") -Destination (Join-Path $targetGrokTools "api-call.mjs") -Force
-Write-Host "[OK] Installed grok CLI core rules (.md), safety hook, and api-call.mjs -> $targetGrok"
+Get-ChildItem -LiteralPath (Join-Path $repoRoot "agents") -Filter "*.md" -File | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $targetCursorAgents $_.Name) -Force
+}
+Copy-Item -LiteralPath (Join-Path $repoRoot "hooks\hooks.json") -Destination (Join-Path $targetCursor "hooks.json") -Force
+Copy-Item -LiteralPath (Join-Path $repoRoot "hooks\safety-guard.mjs") -Destination (Join-Path $targetCursorHooks "safety-guard.mjs") -Force
+Copy-Item -LiteralPath (Join-Path $repoRoot "tools\api-call.mjs") -Destination (Join-Path $targetCursorTools "api-call.mjs") -Force
+Write-Host "[OK] Installed rules (.mdc), read-only subagents, safety hook, and api-call.mjs -> $targetCursor"
+
+# 2. Optional legacy standalone `grok` TUI mirror (.grok/rules/*.md, .grok/tools)
+# Only the standalone TUI reads .grok/rules/*.md, and it loads every file in full on every session
+# (it strips `globs`), so only the two core rules are mirrored, and only when opted in.
+# No hook copy: the TUI already reads .cursor/hooks.json, and it never loads .grok/hooks.json.
+if ($IncludeLegacyGrokCli) {
+    $targetGrokRules = Join-Path $targetGrok "rules"
+    $targetGrokTools = Join-Path $targetGrok "tools"
+    $targetGrokLocal = Join-Path $targetGrok "local"
+    New-Item -ItemType Directory -Force -Path $targetGrokRules, $targetGrokTools, $targetGrokLocal | Out-Null
+
+    foreach ($coreFile in @("00-workflow-core.mdc", "05-coding-standards.mdc")) {
+        $srcPath = Join-Path (Join-Path $repoRoot "rules") $coreFile
+        $dstName = [System.IO.Path]::ChangeExtension($coreFile, ".md")
+        $plain = Strip-Frontmatter ([System.IO.File]::ReadAllText($srcPath))
+        Write-Utf8NoBom -FilePath (Join-Path $targetGrokRules $dstName) -Content $plain
+    }
+    Copy-Item -LiteralPath (Join-Path $repoRoot "tools\api-call.mjs") -Destination (Join-Path $targetGrokTools "api-call.mjs") -Force
+    Write-Host "[OK] Installed legacy grok TUI mirror (.md core rules, api-call.mjs) -> $targetGrok"
+}
 
 # 3. Preserve existing repo-specific templates unless -Force is passed
 $templateCopies = @(
@@ -100,29 +158,36 @@ $templateCopies = @(
 
 if ($IncludeChromeMcp) {
     $templateCopies += @{ Src = "templates\frontend-mcp.json"; Dst = (Join-Path $targetCursor "mcp.json") }
-    $templateCopies += @{ Src = "templates\frontend-config.toml"; Dst = (Join-Path $targetGrok "config.toml") }
+    if ($IncludeLegacyGrokCli) {
+        $templateCopies += @{ Src = "templates\frontend-config.toml"; Dst = (Join-Path $targetGrok "config.toml") }
+    }
 }
 
 foreach ($item in $templateCopies) {
-    if ((Test-Path $item.Dst) -and (-not $Force)) {
+    if ((Test-Path -LiteralPath $item.Dst) -and (-not $Force)) {
         Write-Host "[SKIP] Already exists (pass -Force to overwrite): $($item.Dst)"
     } else {
-        Copy-Item -Path (Join-Path $repoRoot $item.Src) -Destination $item.Dst -Force
+        Copy-Item -LiteralPath (Join-Path $repoRoot $item.Src) -Destination $item.Dst -Force
         Write-Host "[OK] Created $($item.Dst)"
     }
 }
 
-# 4. Automatically protect local secrets from ever being committed to Git
-$secretIgnores = @(".cursor/local/", ".grok/local/", ".grok/retros/inbox.md")
+# 4. Automatically protect local secrets, ticket plans, and the retro inbox from being committed (worktree-safe)
+$secretIgnores = @(".cursor/local/", ".grok/local/", ".grok/plans/", ".grok/retros/inbox.md")
 Ensure-IgnoreEntries -FilePath (Join-Path $TargetRepo ".gitignore") -Entries $secretIgnores
-if (Test-Path (Join-Path $TargetRepo ".git")) {
-    Ensure-IgnoreEntries -FilePath (Join-Path $TargetRepo ".git\info\exclude") -Entries $secretIgnores
+$excludePath = Resolve-GitExcludePath -RepoDir $TargetRepo
+if ($excludePath) {
+    Ensure-IgnoreEntries -FilePath $excludePath -Entries $secretIgnores
 }
 
 Write-Host ""
 Write-Host "[Next Steps]"
 Write-Host "1. Drop your Postman Environment export at $TargetRepo\.cursor\local\postman.env.json and set ALLOWED_HOSTS inside it."
-Write-Host "2. Customize AGENTS.md and add gold-standard paths + deprecation syntax to .cursor/rules/05-coding-standards.mdc."
+Write-Host "2. Customize AGENTS.md: verification commands, 2-3 gold-standard paths, and one deprecation example."
+Write-Host "   (.cursor/rules and .cursor/agents are overwritten on every run; edit them in grok-build-config instead.)"
 if ($IncludeChromeMcp) {
     Write-Host "3. In Chrome (v144+), enable chrome://inspect/#remote-debugging so /ui-review can attach to your signed-in tab."
+}
+if ($IncludeLegacyGrokCli) {
+    Write-Host "Note: in the standalone grok TUI, run /hooks-trust once in this repo, or project hooks will not run."
 }

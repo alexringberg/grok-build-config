@@ -1,0 +1,37 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-latest runs the .sh scripts on the stock /bin/bash 3.2 (same as a work MacBook);
+        # windows-latest runs the .ps1 scripts in Windows PowerShell 5.1.
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Syntax-check Node tools and hook
+        run: node --check tools/api-call.mjs && node --check hooks/safety-guard.mjs
+      - name: Syntax-check shell scripts
+        if: runner.os != 'Windows'
+        run: for f in scripts/*.sh; do bash -n "$f"; done
+      - name: Run tests
+        run: node --test

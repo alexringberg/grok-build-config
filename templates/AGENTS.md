@@ -1,6 +1,6 @@
 # AGENTS.md
 
-<!-- Keep this file short (< 80 lines). Put language/framework details in glob-scoped .grok/rules/*.mdc files. -->
+<!-- Keep this file short (< 80 lines). Put language/framework details in glob-scoped .cursor/rules/*.mdc files. -->
 
 ## Tech Stack
 - **Backend:** .NET (C# / ASP.NET Core)
@@ -14,6 +14,17 @@
 - **Frontend typecheck & lint:** `npm run typecheck` / `npm run lint`
 - **Frontend test:** `npm test`
 - **IaC diff (read-only):** `npx cdk diff` or `terraform plan`
+
+## Gold-Standard Reference Examples (Fill In 2–3 Paths)
+<!-- Point agents at your cleanest recent code so they mirror modern patterns, e.g.:
+- Modern REST slice: `src/.../ExampleController.cs` → `ExampleService.cs` → `ExampleRepository.cs`
+- Modern GraphQL slice: `src/.../ExampleQueries.cs` / `ExampleMutations.cs` → `ExampleService.cs` → `ExampleRepository.cs`
+- Modern React + AG Grid slice: `web/src/.../ExampleGrid.tsx`
+-->
+
+## Deprecation Syntax (Paste One Real Example From This Repo)
+<!-- e.g. C#: [Obsolete("Use OrderQueryService.GetOrdersAsync instead. Expires 2027-06-30.")]
+     TS:  /** @deprecated Use useOrdersQuery instead. Expires 2027-06-30. */ -->
 
 ## Repo-Wide Invariants
 - Never commit secrets, `.env*` files, AWS keys, or Datadog API/App keys.

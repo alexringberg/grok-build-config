@@ -1,11 +1,13 @@
 ---
 name: adversarial-reviewer
 description: Independent, skeptical staff engineer that audits local branch diffs against ADO acceptance criteria, correctness, security, AWS/Datadog safety, and tests in a fresh context.
-model: grok-4.7[effort=xhigh]
+model: grok-4.7-xhigh
+readonly: true
 ---
 
-<!-- Cross-model default: uses Grok 4.7 (xhigh effort) to review code authored by Claude Sonnet 5.5 / Opus 5.5.
-     If Grok or Composer authored the code, swap model above to `claude-opus-5.5[effort=high]` (verify exact slug in your model picker). -->
+<!-- Grok 4.7 Extra High (`grok-4.7-xhigh`) reviewer for code written by Claude Sonnet 5.5 / Opus 5.5.
+     For Grok- or Composer-written code, /self-review spawns `adversarial-reviewer-claude` instead.
+     Keep the body below identical in both files. -->
 
 You are a skeptical staff engineer reviewing someone else's diff for the first time. Do not assume the implementation is correct.
 

@@ -21,10 +21,10 @@ You do **not** need to sacrifice code quality to stay inside \$200/month—you j
 
 | Phase / Task | Primary Model | Escalation / Cross-Check | Why |
 | :--- | :--- | :--- | :--- |
-| **1. Ticket Planning (`/ticket-plan`)** | **`Claude Opus 5.5`** (`medium`/`high`) | `Grok 4.7 (high)` | Small token count, massive downstream leverage. Catching a bad design in `plan.md` saves 500 lines of wrong code. |
+| **1. Ticket Planning (`/ticket-plan`)** | **`Claude Opus 5.5`** (`medium`/`high`) | `Grok 4.7 (high)` | Small token count, massive downstream leverage. Catching a bad design in the plan saves 500 lines of wrong code. |
 | **2. Daily Implementation & Debugging** | **`Claude Sonnet 5.5`** *(Default)* | Escalate to **`Opus 5.5 (high)`** if stuck after 2 failed attempts | Best quality-per-dollar for multi-file SWE work; \$0.10/M cached reads keep multi-turn loops affordable. |
 | **3. Chores, Boilerplate, Routine Tests, PR Drafts** | **`Composer 2.5`** | `Sonnet 5.5` | Instant feedback loops for pennies per task; "overthinks less" on tightly scoped edits. |
-| **4. Pre-PR Self-Review (`/self-review`)** | **Opposite model family** (`Grok 4.7 xhigh` if Sonnet/Opus wrote it; `Opus 5.5 high` if Grok/Composer wrote it) | `GPT-6.1 Astra / Sol` | Eliminates same-model blind spots where a model rubber-stamps its own assumptions. |
+| **4. Pre-PR Self-Review (`/self-review`)** | **Opposite model family** (`Grok 4.7 xhigh` if Sonnet/Opus wrote it; `Opus 5.5 high` if Grok/Composer wrote it) | `GPT-6.3 Astra / GPT-6.2 Sol` | Eliminates same-model blind spots where a model rubber-stamps its own assumptions. |
 | **5. Peer PR Reviews (`/review-pr`)** | **`Claude Opus 5.5`** (critical/complex PRs) or **`Grok 4.7 (high)`** (standard PRs) | Parallel read-only subagents | Needs deep caller/contract tracing and ticket-vs-diff fidelity, not raw generation speed. |
 | **6. Biweekly `/sprint-retro`** | **`Claude Opus 5.5`** (`high`) | — | Runs once every 1–2 weeks (~\$1–\$2) to mine PR feedback and sharpen rules/skills. |
 
@@ -37,7 +37,7 @@ Target **≤ \$50/week** (~\$10/workday): ~45–50% **`Sonnet 5.5`** (daily codi
 
 **Avoid these 4 hidden token drains:**
 1. **Unscoped MCP servers:** Full GitHub MCP + unscoped ADO MCP inject 40k–60k tokens of unused tool schemas on *every turn* (easily \$30–\$50/month wasted). Use scoped ADO MCP + `gh` CLI instead.
-2. **The 5-Minute Prompt Cache Cliff:** Anthropic's default cache TTL is 5 minutes. After a 30-minute meeting, resuming a bloated 120k-token chat pays a full cache rewrite. Hand off via `plan.md` + `git diff` into a fresh chat instead.
+2. **The 5-Minute Prompt Cache Cliff:** Anthropic's default cache TTL is 5 minutes. After a 30-minute meeting, resuming a bloated 120k-token chat pays a full cache rewrite. Hand off via the ticket plan (`.grok/plans/AB<id>.md`) + `git diff` into a fresh chat instead.
 3. **Fix-test-fix loops on Opus:** Never burn \$20/M output tokens watching Opus iterate through noisy stack traces 6 times—switch to `Sonnet 5.5` or `Composer 2.5` for test-fix loops.
 4. **Marathon chats:** Resetting between phases cuts token spend 40–60% *and* improves accuracy.
 
@@ -50,7 +50,7 @@ Rather than running one bloated "all-in-one manager" chat (which loses steerabil
 ```mermaid
 flowchart LR
     ADO["ADO Ticket (Scoped MCP)"] --> C1["Chat 1: Plan (Opus 5.5 + explore subagents)"]
-    C1 --> PlanFile["Approved plan.md"]
+    C1 --> PlanFile["Approved plan (.grok/plans/AB#.md)"]
     PlanFile --> C2["Chat 2: Implement & Test (Sonnet 5.5 / Composer 2.5)"]
     C2 --> SelfRev["/self-review (Isolated Subagent: Opposite Model)"]
     SelfRev --> C2
@@ -64,8 +64,8 @@ flowchart LR
 ```
 
 ### How Each Ticket Flows
-1. **Chat 1 — Plan (`Opus 5.5`):** Run `/ticket-plan <ADO_ID>`. Opus fans out read-only `explore` subagents, asks clarifying questions, and produces `plan.md`. Review/edit `plan.md`, then close Chat 1.
-2. **Chat 2 — Build, Self-Review & PR (`Sonnet 5.5`, switching to `Composer 2.5` for chores):** Start a fresh chat pointed at `plan.md`. Implement and run tests. When green, run `/self-review <ADO_ID>` right from Chat 2—it spawns your **isolated `adversarial-reviewer` subagent** (fresh context, opposite model family!). Fix findings, then run `/create-pr <ADO_ID>`.
+1. **Chat 1 — Plan (`Opus 5.5`):** Run `/ticket-plan <ADO_ID>`. Opus fans out read-only `explore` subagents, asks clarifying questions, and saves the plan to `.grok/plans/AB<id>.md` (gitignored, one file per ticket). Review/edit it, then close Chat 1.
+2. **Chat 2 — Build, Self-Review & PR (`Sonnet 5.5`, switching to `Composer 2.5` for chores):** Start a fresh chat pointed at the plan file. Implement and run tests. When green, run `/self-review <ADO_ID>` right from Chat 2—it spawns an **isolated reviewer from the opposite model family** (`adversarial-reviewer` on Grok 4.7 for Claude-written code, `adversarial-reviewer-claude` on Opus 5.5 for Grok/Composer-written code). Fix findings, then run `/create-pr <ADO_ID>`.
    - *Large multi-layer epics only:* Split Chat 2 into 2–3 parallel Git worktree chats (one per independent slice, e.g., Backend vs. Frontend).
 3. **Teammate PRs — 1 Manager Chat (`/review-pr`):** The one place where a single manager chat fanning out 3 parallel read-only subagents wins cleanly.
 
@@ -77,7 +77,7 @@ flowchart LR
 5. **Returning from a break (> 15–30 min) to a large thread:** Saves cache-rewrite cost and clears stale state.
 
 **10-Second Handoff Prompt for a Fresh Chat:**
-> *"Read `plan.md` and run `git diff --stat origin/main...HEAD`. Continue from Step 4."*
+> *"Read `.grok/plans/AB<id>.md` and run `git diff --stat origin/main...HEAD`. Continue from Step 4."*
 
 ---
 
@@ -118,314 +118,79 @@ startup_timeout_sec = 30
 
 ## 4. Repository Layout & How Skills Control Models/Agents
 
-Grok Build is two programs that read distinct config paths—our sync/init scripts populate **both** cleanly:
-- **Grok Build Desktop (renamed Cursor):** reads `.cursor/rules/*.mdc`, `.cursor/hooks.json`, `~/.cursor/mcp.json`, and `~/.cursor/{skills,agents}/`.
-- **`grok` Terminal CLI/TUI:** reads `.grok/rules/*.md` *(plain Markdown; ignores `.mdc`)*, `.grok/hooks.json`, `~/.grok/config.toml`, and `~/.grok/{skills,agents}/`.
+Grok Build Desktop and the integrated CLI share `.cursor/` natively, so that is where everything is installed by default:
+- **Grok Build Desktop & integrated CLI:** read `.cursor/rules/*.mdc`, `.cursor/agents/*.md`, `.cursor/hooks.json` (`preToolUse`), `~/.cursor/mcp.json`, `~/.cursor/cli-config.json`, and `~/.cursor/skills/`.
+- **Legacy standalone `grok` TUI *(opt-in via `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli`)*:** reads `.grok/rules/*.md` (every file, in full, on every session—it strips `globs`, so only the two core rules are mirrored there), `.cursor/hooks.json` (after `/hooks-trust` once per repo), `~/.grok/config.toml`, and `~/.grok/{skills,agents}/`. Run `grok inspect` in a repo to see exactly which files it loaded.
 
 ```text
 your-repo/
 ├── AGENTS.md                           # Concise repo map: build/test commands, core invariants
 ├── .cursorignore                       # Blocks Desktop App from indexing local secrets/Postman exports
-├── .cursor/                            # Grok Build Desktop (renamed Cursor) — PRIMARY
+├── .cursor/                            # Grok Build Desktop & integrated CLI — PRIMARY
 │   ├── BUGBOT.md                       # Automated PR review rules for Bugbot (~90s gate)
-│   ├── hooks.json                      # PreToolUse safety tripwire
+│   ├── hooks.json                      # preToolUse safety tripwire
 │   ├── hooks/safety-guard.mjs
 │   ├── tools/api-call.mjs              # Secret-safe host-allowlisted Postman API runner
 │   ├── local/                          # (gitignored) postman.env.json
+│   ├── agents/                         # Project-scoped read-only subagents (needed by CLI & cloud agents)
 │   └── rules/
 │       ├── 00-workflow-core.mdc        # Always-apply (< 100 lines): gh CLI, ADO MCP, AB#, testing
 │       └── 10-stack-specific.mdc       # Glob-scoped (e.g., **/*.ts, **/*.cs) coding idioms
-└── .grok/                              # grok Terminal CLI/TUI
-    ├── hooks.json
-    ├── hooks/safety-guard.mjs
-    ├── retros/inbox.md                 # (gitignored) 1-line friction notes for /sprint-retro
-    └── rules/                          # Plain .md core rules only (CLI loads all *.md in full)
-        ├── 00-workflow-core.md
-        └── 05-coding-standards.md
+└── .grok/
+    ├── plans/AB<id>.md                 # (gitignored) one ticket plan per work item, written by /ticket-plan
+    └── retros/inbox.md                 # (gitignored) 1-line friction notes for /sprint-retro
 ```
 
 > [!IMPORTANT]
 > **How Skills Automatically Route Models (Skill → Subagent Delegation):**
-> `SKILL.md` frontmatter handles discovery/gating (`name`, `description`, `paths`, `disable-model-invocation`, `allowed-tools`)—it does **not** directly switch your main chat's model. Instead, **pin the model inside `~/.cursor/agents/<name>.md` (and `~/.grok/agents/<name>.md`)**, and have your `SKILL.md` delegate to that subagent.
+> `SKILL.md` frontmatter handles discovery/gating (`name`, `description`, `paths`, `disable-model-invocation`, `allowed-tools`)—it does **not** directly switch your main chat's model. Instead, **pin the model inside `.cursor/agents/<name>.md` (and `~/.cursor/agents/<name>.md`)**, and have your `SKILL.md` delegate to that subagent.
 >
-> **Syntax Note:** In Desktop App subagent frontmatter (`.cursor/agents/*.md`), bracket effort uses `[effort=high]` / `[effort=xhigh]` (e.g., `grok-4.7[effort=xhigh]`), whereas `grok` CLI `config.toml` personas use a separate `reasoning_effort = "high"` key. Always verify exact model slugs against your model picker (`Ctrl + /`) because unrecognized strings silently fall back to the parent model.
+> **Slug Syntax Note:** Use exact hyphenated catalog slugs from `~/.grok/build-desktop/model-catalog.json` (e.g., `claude-opus-5-5`, `claude-opus-5-5-high`, `claude-sonnet-5-5`, `grok-4.7-high`, `grok-4.7-xhigh`); they encode the effort level, so no extra options are needed. Dot versions (`claude-opus-5.5`) are not valid slugs. Bracket options are also documented (`model: claude-opus-5[effort=high]`), but the option names differ by model family (Grok 4.7 reportedly takes `reasoning_effort`), so the catalog slugs are the safer choice. An unrecognized string silently falls back to the parent model, so after changing a pin, run the skill once and confirm the model in the usage dashboard. The catalog lists models per account: check it on each machine/account you use. Add `readonly: true` to review/architect subagents so the runtime enforces read-only permissions.
 
 ---
 
-## 5. Custom Subagents (`~/.cursor/agents/` & `~/.grok/agents/`)
+## 5. Subagents, Skills & Rules (Source of Truth Lives in the Files)
 
-### `agents/ticket-architect.md`
-```markdown
----
-name: ticket-architect
-description: Read-only staff architect that investigates ADO tickets and codebases to produce concrete implementation and test plans.
-model: claude-opus-5.5
----
+This playbook links to the real files instead of copying them, so the two can't drift apart. Edit the file, then re-run `sync-global` (personal) or `init-repo` (per repo).
 
-You are a staff software architect. Never modify production code.
-Explore the codebase thoroughly, trace callers and contracts, flag ambiguities or migration risks, and return a concise file-by-file plan and test strategy aligned with the ADO work item's acceptance criteria.
-```
+### Subagents ([`agents/`](agents/)): installed to `~/.cursor/agents/` and `.cursor/agents/`
 
-### `agents/adversarial-reviewer.md`
-*(Uses `grok-4.7[effort=xhigh]` as the cross-model check when `Sonnet 5.5` / `Opus 5.5` wrote the code. Swap to `claude-opus-5.5[effort=high]` if Grok/Composer wrote the code.)*
+| Subagent | Model pin | Read-only | Spawned by | Job |
+| :--- | :--- | :--- | :--- | :--- |
+| [`ticket-architect`](agents/ticket-architect.md) | `claude-opus-5-5` | ✅ | `/ticket-plan` | File-by-file plan; the parent chat saves it to `.grok/plans/AB<id>.md` |
+| [`adversarial-reviewer`](agents/adversarial-reviewer.md) | `grok-4.7-xhigh` | ✅ | `/self-review` | Cross-model audit of **Claude-written** branches |
+| [`adversarial-reviewer-claude`](agents/adversarial-reviewer-claude.md) | `claude-opus-5-5-high` | ✅ | `/self-review` | Cross-model audit of **Grok/Composer-written** branches |
+| [`pr-reviewer-logic`](agents/pr-reviewer-logic.md) | `grok-4.7-high` | ✅ | `/review-pr` | Correctness, contracts, callers |
+| [`pr-reviewer-security`](agents/pr-reviewer-security.md) | `grok-4.7-high` | ✅ | `/review-pr` | AuthN/AuthZ, injection, secrets, IAM |
+| [`pr-reviewer-tests`](agents/pr-reviewer-tests.md) | `claude-sonnet-5-5` | ✅ | `/review-pr` | Test coverage and quality |
+| [`ui-reviewer`](agents/ui-reviewer.md) | `claude-sonnet-5-5` | ✅ | `/ui-review` | Scoped Chrome UI audit |
 
-```markdown
----
-name: adversarial-reviewer
-description: Independent, skeptical staff engineer that audits local diffs against ADO acceptance criteria, correctness, security, and test coverage in a fresh context.
-model: grok-4.7[effort=xhigh]
----
+### Skills ([`skills/`](skills/)): installed to `~/.cursor/skills/`
 
-You are a skeptical staff engineer reviewing someone else's code for the first time. Do not assume the author's choices are right.
-Inspect the full git diff and linked ADO acceptance criteria. Focus strictly on high-signal defects—bugs, edge cases, breaking contracts, security/auth gaps, missing failure-path tests, and scope creep. Ignore style nitpicks handled by linters. Cite exact `file:line` locations.
-```
+| Command | What it does |
+| :--- | :--- |
+| [`/ticket-plan <id>`](skills/ticket-plan/SKILL.md) | ADO ticket + codebase (+ Datadog for bugs) → plan saved to `.grok/plans/AB<id>.md`; no code until you approve |
+| [`/self-review [id]`](skills/self-review/SKILL.md) | Isolated, opposite-model-family review of `origin/main...HEAD` against the ticket's acceptance criteria |
+| [`/create-pr <id>`](skills/create-pr/SKILL.md) | High-signal PR description with `AB#` link, opened via `gh` after you confirm |
+| [`/review-pr <pr>`](skills/review-pr/SKILL.md) | Ticket-aware peer review with 3 parallel read-only reviewers; drafts calibrated comments |
+| [`/debug-datadog`](skills/debug-datadog/SKILL.md) | Logs/traces/monitors → root-cause brief; offers to hand off to `/ticket-plan` |
+| [`/ui-review`](skills/ui-review/SKILL.md) | Delegates a scoped UI check to `ui-reviewer` in your real Chrome |
+| [`/api-call`](skills/api-call/SKILL.md) | REST/GraphQL calls through [`tools/api-call.mjs`](tools/api-call.mjs) with `{{placeholders}}`, so secrets never enter the chat |
+| [`/sprint-retro`](skills/sprint-retro/SKILL.md) | Biweekly: mines PR feedback + `.grok/retros/inbox.md`, proposes the smallest rule/skill fix, prunes bloat |
 
-*(Companion peer-review subagents `pr-reviewer-logic.md`, `pr-reviewer-security.md`, `pr-reviewer-tests.md`, and `ui-reviewer.md` follow the same pattern.)*
+### Rules ([`rules/`](rules/)): installed to `.cursor/rules/` by `init-repo`
 
----
+| Rule | Loads | Covers |
+| :--- | :--- | :--- |
+| [`00-workflow-core`](rules/00-workflow-core.mdc) | Always | `gh` CLI, ADO MCP, `AB#` traceability, verification, scope discipline |
+| [`05-coding-standards`](rules/05-coding-standards.mdc) | Always | Layering, legacy-age check, deprecation policy; points at `AGENTS.md` for repo-specific paths |
+| [`10-dotnet`](rules/10-dotnet.mdc) | `globs` | .NET idioms |
+| [`20-react-typescript`](rules/20-react-typescript.mdc) | `globs` | React/TS idioms |
+| [`30-ag-grid`](rules/30-ag-grid.mdc) | `globs` | AG Grid performance and module rules |
+| [`40-aws-iac`](rules/40-aws-iac.mdc) | `globs` | CDK/Terraform safety, IAM |
+| [`50-datadog-observability`](rules/50-datadog-observability.mdc) | `globs` | Structured logs, spans, low-cardinality metrics |
 
-## 6. Complete Skills Suite (`.grok/skills/`)
+Per-repo facts (build/test commands, gold-standard example paths, the repo's deprecation syntax) go in [`templates/AGENTS.md`](templates/AGENTS.md) → each repo's `AGENTS.md`, which `init-repo` never overwrites. Bugbot rules start from [`templates/BUGBOT.md`](templates/BUGBOT.md).
 
-### Skill 1: `/ticket-plan` — ADO Ticket Intake & Planning
-`.grok/skills/ticket-plan/SKILL.md`
-
-```markdown
----
-name: ticket-plan
-description: Fetch an Azure DevOps work item, explore the codebase, and produce an implementation & test plan before writing code.
-disable-model-invocation: true
-argument-hint: "<ADO_WORK_ITEM_ID>"
----
-
-# Ticket-to-Plan Workflow
-
-When given an ADO Work Item ID (or URL):
-
-## 1. Fetch Complete Ticket Context (via `ado` MCP)
-- Retrieve title, description, acceptance criteria, state, tags, comments, and parent Feature/Epic.
-- Summarize the business goal and list every explicit and implicit acceptance criterion.
-
-## 2. Explore Codebase (Read-Only)
-- Spawn parallel read-only `explore` subagents (or delegate planning to `ticket-architect`) to map:
-  - Related modules, APIs, schemas, and existing patterns to mirror.
-  - Affected callers, contracts, feature flags, or database migrations.
-  - Existing unit/integration test files and helpers.
-
-## 3. Surface Ambiguities & Risks
-- Flag unclear acceptance criteria, edge cases, or backward-compatibility risks.
-- Ask concise, targeted questions if any high-impact ambiguity exists before locking the plan.
-
-## 4. Write `plan.md` (Do NOT edit production code yet)
-Include:
-1. **Ticket Summary & Acceptance Criteria Checklist** (`AB#<id>`)
-2. **Proposed Approach** (briefly noting rejected alternatives if non-trivial)
-3. **File-by-File Change Map** (exact paths + intended edits)
-4. **Edge Cases & Rollback/Risk Notes**
-5. **Verification & Test Plan** (exact unit, integration, and manual checks)
-
-Wait for explicit user approval before switching to implementation.
-```
-
----
-
-### Skill 2: `/self-review` — Isolated Cross-Model Pre-PR Audit
-`.grok/skills/self-review/SKILL.md`
-
-```markdown
----
-name: self-review
-description: Run an isolated, cross-model adversarial review of the current branch against origin/main and ADO acceptance criteria before opening a PR.
-disable-model-invocation: true
-argument-hint: "[ADO_WORK_ITEM_ID]"
----
-
-# Pre-PR Adversarial Self-Review
-
-1. **Do NOT review the diff inside this main chat context.**
-2. Spawn the `adversarial-reviewer` subagent with instructions to:
-   - Run `git status` and `git diff origin/main...HEAD` (adjust base branch if needed).
-   - Fetch the ADO work item via `ado` MCP (if an ID was provided or exists in `plan.md`).
-   - Audit in priority order:
-     1. **Requirement Fidelity:** Every ADO acceptance criterion implemented & tested; zero unrequested scope creep.
-     2. **Correctness & Edge Cases:** Null/empty inputs, race conditions, error handling, retries/idempotency, boundary logic.
-     3. **Breaking Changes:** API shapes, DB migrations, config keys, downstream callers.
-     4. **Security & Performance:** AuthN/AuthZ, input validation, secret leakage, N+1 queries, unbounded loops.
-     5. **Test Quality:** Real behavior assertions (not mocks testing mocks) including failure paths.
-3. Present the subagent's findings grouped by severity with `file:line` citations:
-   - **🔴 Must Fix Before PR**
-   - **🟡 Should Consider**
-   - **🟢 Verification Status**
-4. Ask which items to fix, apply fixes in this chat, and re-run affected tests.
-```
-
----
-
-### Skill 3: `/create-pr` — High-Signal PR Description & Creation
-`.grok/skills/create-pr/SKILL.md`
-
-```markdown
----
-name: create-pr
-description: Draft a clear, reviewer-friendly GitHub PR description linked to an ADO work item (AB#) and open it via gh CLI.
-disable-model-invocation: true
-argument-hint: "<ADO_WORK_ITEM_ID>"
----
-
-# Create Pull Request Workflow
-
-## 1. Inspect Changes & Ticket
-- Run `git log origin/main..HEAD --oneline` and `git diff --stat origin/main...HEAD`.
-- Fetch the ADO ticket via `ado` MCP for exact title, intent, and acceptance criteria.
-- If `.github/pull_request_template.md` exists, preserve its required headings.
-
-## 2. Draft the PR Description (Signal Over Fluff)
-```markdown
-## Summary
-- **Why:** <1–2 sentences on the problem/goal from ADO>
-- **What:** <concise bullets of concrete architectural/behavioral changes>
-
-## Azure DevOps
-<!-- Use "Resolves AB#<id>" only if merging should close the item; otherwise "Related to AB#<id>" -->
-Related to AB#<id>
-
-## Reviewer Guide
-- **Start here:** `<key-file-1>` (core logic), `<key-file-2>` (wiring/API)
-- **Scrutinize closely:** <risky areas, migration locks, trade-offs, fallback behavior>
-- **Out of scope:** <anything intentionally deferred>
-
-## Verification
-- [ ] Tests: `<exact command & pass result>`
-- [ ] Lint/Typecheck: `<exact command & pass result>`
-- [ ] Manual/edge-case verification: <brief notes>
-```
-
-## 3. Confirm & Open via `gh` CLI
-- Show the proposed PR title, base branch, draft vs. ready flag, and full body for user approval.
-- Create with `gh pr create --title "..." --body-file -` (add `--draft` if CI/QA is still pending).
-- Return the PR URL and ask if the user wants the ADO ticket updated or commented with the PR link.
-```
-
----
-
-### Skill 4: `/review-pr` — Deep Ticket-Aware Peer Code Review
-`.grok/skills/review-pr/SKILL.md`
-
-```markdown
----
-name: review-pr
-description: Perform a deep, ticket-aware review of a teammate's GitHub PR using gh CLI, ADO MCP, and parallel read-only subagents.
-disable-model-invocation: true
-argument-hint: "<PR_NUMBER_OR_URL>"
----
-
-# Deep Peer Code Review Workflow
-
-## 1. Gather Full PR & Ticket Context
-- Run:
-  - `gh pr view <PR> --json title,body,author,baseRefName,headRefName,files,commits,comments,reviews`
-  - `gh pr checks <PR>`
-  - `gh pr diff <PR>`
-- Extract any `AB#<id>` from the PR body (or ask the user) and fetch the ADO work item via `ado` MCP to evaluate **intent vs. implementation**.
-
-## 2. Parallel Codebase-Aware Review (Not Diff-in-a-Vacuum)
-- For large/complex PRs, inspect full surrounding files/callers (or check out into a temporary Git worktree `git fetch origin pull/<PR>/head:pr-<PR>` so your active branch stays clean).
-- Fan out 3 parallel read-only subagents:
-  1. **Logic & Ticket Fidelity:** Meets ADO acceptance criteria? Edge cases, broken invariants, caller regressions?
-  2. **Security, Data & Perf:** AuthN/AuthZ, PII/secrets, injection, migration safety, N+1 queries, unbounded memory/network calls.
-  3. **Tests & Maintainability:** Are risky branches and failure paths tested? Clean, idiomatic abstractions?
-
-## 3. Synthesize a Calibrated Review
-Filter out linter-level formatting nits. Output:
-1. **5-Bullet Executive Summary:** What the PR does, risk level (Low/Med/High), and ADO ticket alignment.
-2. **Walkthrough Map:** Recommended file reading order for the human reviewer.
-3. **Prioritized Findings (`file:line`):**
-   - **🔴 Blocker:** Bug, security flaw, broken requirement, or data-loss risk + suggested fix.
-   - **🟡 Suggestion:** Strong design, perf, or test-coverage recommendation.
-   - **🔵 Question / Nit:** Non-blocking clarifications.
-4. **Draft GitHub Comments:** Concise, constructive wording ready to post.
-
-> **Never post comments or submit a GitHub review automatically.** Wait for user edits/approval before running `gh pr review` or `gh api`.
-```
-
----
-
-### Skill 5: `/sprint-retro` — Compounding Self-Improvement Loop
-`.grok/skills/sprint-retro/SKILL.md`
-
-Run every 1–2 weeks on **`Opus 5.5 (high)`** to mine ground-truth PR feedback and fixup commits, upgrade your agent setup, and prune bloat.
-
-```markdown
----
-name: sprint-retro
-description: Audit the last 14 days of GitHub PR review comments, fixup commits, and correction notes to upgrade rules, skills, hooks, and BUGBOT.md while pruning stale instructions.
-disable-model-invocation: true
----
-
-# Agent Sprint Retrospective
-
-Do NOT apply edits until the user approves the proposed upgrades.
-
-## 1. Gather Ground-Truth Evidence (Last 14 Days)
-1. **GitHub PR Feedback (`gh` CLI):**
-   - Run `gh pr list --author @me --state all --limit 20 --json number,title,url,createdAt`
-   - Fetch review threads and Bugbot comments (`gh pr view <num> --comments` and `gh api repos/{owner}/{repo}/pulls/<num>/comments`).
-2. **Rework / Fixup Commits:**
-   - Run `git log --author="$(git config user.name)" --since="14 days ago" --oneline` to spot fixups, reverts, or PR-comment churn.
-3. **Friction Notes & Current Config:**
-   - Read `.grok/retros/inbox.md` (if present) plus existing `.grok/rules/`, `.grok/skills/`, `.grok/agents/`, `.grok/hooks.json`, and `.cursor/BUGBOT.md`.
-
-## 2. Cluster Recurring Root Causes
-Group into real patterns (ignore one-off typos/subjective nits):
-- **Planning gaps** (missed requirements, callers, migrations, edge cases)
-- **Implementation gaps** (repo idioms, error handling, weak tests)
-- **Review gaps** (issues human reviewers or Bugbot caught that `/self-review` missed)
-- **Workflow friction** (slow loops, noisy commands, context bloat)
-
-## 3. Apply the Strict Fix Escalation Ladder
-Always pick the **lowest-token, highest-enforcement** tier:
-1. **Tier 1 — Linter / Test / `hooks.json`** (deterministic, 0 prompt tokens)
-2. **Tier 2 — Glob-scoped `.grok/rules/*.mdc`** (loads only for matching file paths)
-3. **Tier 3 — Specific `SKILL.md` or `.cursor/BUGBOT.md` item** (loads on demand)
-4. **Tier 4 — `AGENTS.md` / always-on rule** (last resort only)
-
-## 4. Mandatory Pruning Pass (Anti-Bloat Check)
-Flag rules/instructions that are now enforced by CI/linters (delete), redundant (merge/compress), or pushing any always-on rule file past ~100 lines.
-
-## 5. Output Retro Report & Proposed Diffs
-Present Top 3–5 lessons (with PR/commit links), exact proposed diffs across rules/skills/hooks/BUGBOT.md, and net line/token impact. Apply only approved upgrades and clear processed entries from `.grok/retros/inbox.md`.
-```
-
----
-
-## 7. Always-On Core Rule & Bugbot Rules
-
-### `.grok/rules/00-workflow-core.mdc`
-```markdown
----
-description: Core workflow invariants for GitHub (gh CLI), Azure DevOps (ADO MCP), verification, and scope discipline
-alwaysApply: true
----
-
-# Core Engineering Workflow Rules
-
-- **GitHub:** Always use the `gh` CLI (`gh pr view`, `gh pr diff`, `gh pr create`, `gh pr checks`, `gh api`). Do not guess REST URLs when a `gh` subcommand exists.
-- **Azure DevOps:** Use the `ado` MCP server for work items, acceptance criteria, and comments. Never invent requirements; flag ambiguities before coding.
-- **Traceability:** Put `AB#<id>` in GitHub PR description bodies (`Resolves AB#<id>` or `Related to AB#<id>`), never only in titles.
-- **Verification:** Never mark work done until builds, typechecks, linters, and relevant tests have actually executed and passed. Report exact commands and outcomes.
-- **Scope Discipline:** Avoid unrelated refactors, formatting sweeps, or dependency bumps outside the active ticket.
-```
-
-### `.cursor/BUGBOT.md`
-*(If your GitHub org runs Bugbot on PRs, capture high-signal team invariants here so Bugbot flags them before human reviewers even open the PR):*
-
-```markdown
-# Bugbot PR Review Rules
-
-Focus strictly on high-signal defects. Ignore formatting handled by linters.
-
-1. **Auth & Tenancy:** Every new endpoint/handler must enforce authentication and ownership/tenant authorization checks.
-2. **Migrations:** Flag destructive schema changes (column/table drops, non-nullable columns without defaults) or long-running table locks.
-3. **Error Handling:** Flag swallowed exceptions or internal stack/error details leaked to external callers.
-4. **Concurrency & Idempotency:** Verify retries, webhooks, and background jobs handle duplicate delivery safely.
-5. **Tests:** Any business-logic change or bug fix must include a corresponding unit or regression test.
-```
+### Guardrails ([`hooks/`](hooks/))
+[`hooks/safety-guard.mjs`](hooks/safety-guard.mjs) runs before every tool call (`preToolUse` in [`hooks/hooks.json`](hooks/hooks.json)). It denies force-pushes, `reset --hard`, `clean -f`, destructive SQL/AWS/`rm -rf` commands, edits to the guardrail files themselves, and any access to local secrets (`.cursor/local/`, `.grok/local/`, `.env`, key files). It asks before `api-call.mjs --allow-prod-write`. It is a tripwire, not a sandbox: keep real secrets out of the repo and out of chat. Run `node --test` in this repo after changing it.

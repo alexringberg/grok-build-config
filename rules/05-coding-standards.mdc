@@ -10,7 +10,7 @@ alwaysApply: true
   - **Controllers** (REST) or **Queries / Mutations** (GraphQL): transport, input validation/auth boundary, and delegation only—no business logic or direct DB access.
   - **Services:** domain/business rules and orchestration.
   - **Repositories:** data access and persistence queries only.
-- **Stop growing god-files:** When touching a massive legacy file, do not pile new logic onto it. Extract new behavior into dedicated Controller/Query/Mutation, Service, and Repository classes (or propose a scoped split in `plan.md`).
+- **Stop growing god-files:** When touching a massive legacy file, do not pile new logic onto it. Extract new behavior into dedicated Controller/Query/Mutation, Service, and Repository classes (or propose a scoped split in the ticket plan).
 
 ## 2. Minimal Comments Policy
 - **Write self-documenting code:** Express intent through clear names, small cohesive methods, and strong types—do **not** write narrator comments explaining *what* code does.
@@ -23,13 +23,11 @@ alwaysApply: true
 - **If the candidate reference code is older than 1 year, STOP and ask the user** whether to mirror it or implement it fresh using the modern layered architecture. Never silently copy legacy patterns.
 
 ## 4. Deprecation & Expiration Standard
-- **Mark replaced code with an expiration date:** When new code supersedes an existing endpoint, GraphQL field, service method, or component that cannot be removed immediately, follow the repo's deprecation convention (e.g., C# `[Obsolete(...)]`, TS/JSDoc `@deprecated`, GraphQL `@deprecated`) and **always include the replacement and an explicit expiration date** (`YYYY-MM-DD`). Check existing deprecated code in the repo to match the exact format.
+- **Mark replaced code with an expiration date:** When new code supersedes an existing endpoint, GraphQL field, service method, or component that cannot be removed immediately, follow the repo's deprecation convention (e.g., C# `[Obsolete(...)]`, TS/JSDoc `@deprecated`, GraphQL `@deprecated`) and **always include the replacement and an explicit expiration date** (`YYYY-MM-DD`). Match the format in `AGENTS.md` → *Deprecation Syntax* (or, if it's empty, existing deprecated code in the repo).
 - **Never silently depend on deprecated code:** Do not introduce new call sites or dependencies on anything marked deprecated.
 - **Alert on unavoidable deprecated usage:** If there is genuinely no viable way to implement a requirement *without* using something deprecated (or past its expiration date), **STOP and alert the user** with: (1) the deprecated symbol and its expiration date, (2) why no modern alternative suffices, and (3) options to either build/extend the modern replacement now or get explicit approval to proceed temporarily.
 
-## 5. Gold-Standard Reference Examples (Fill In 2–3 Paths Per Repo)
-<!-- Point the agent directly to your cleanest recent implementations so it anchors on modern code immediately:
-- Modern REST slice: `src/.../ExampleController.cs` → `ExampleService.cs` → `ExampleRepository.cs`
-- Modern GraphQL slice: `src/.../ExampleQueries.cs` / `ExampleMutations.cs` → `ExampleService.cs` → `ExampleRepository.cs`
-- Modern React + AG Grid slice: `web/src/.../ExampleGrid.tsx`
--->
+## 5. Gold-Standard Reference Examples
+- Before mirroring any existing code, check `AGENTS.md` → *Gold-Standard Reference Examples* and prefer those paths over older files.
+
+<!-- Managed file: init-repo overwrites it on every run. Put repo-specific paths and syntax in AGENTS.md, not here. -->
