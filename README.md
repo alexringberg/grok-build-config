@@ -26,7 +26,7 @@ Install once on your machine:
 ## Full Setup Guide (~10 Minutes)
 
 ### Step 1: Clone & Sync Global Skills, Subagents, and Tools
-Installs your 11 skills, 7 model-pinned read-only subagents, and the `api-call.mjs` and `deprecation-scan.mjs` tools into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
+Installs your 12 skills, 7 model-pinned read-only subagents, and the `api-call.mjs` and `deprecation-scan.mjs` tools into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
 
 **Windows (PowerShell):**
 ```powershell
@@ -118,6 +118,7 @@ Then do these **3 quick repo customizations**:
    - Start a fresh chat: *"Read `.grok/plans/AB<id>.md` and implement step by step, running tests as we go."*
    - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(spawns an isolated reviewer from the other model family: Grok 4.7 for Claude-written code, Opus 5.5 for Grok/Composer-written code)*.
    - Fix anything flagged, run `/ui-review <URL/view>` (if frontend) or `/api-call` (if API), then run `/create-pr <ADO_ID>`.
+3. **After review — Address Feedback (fresh chat, `Sonnet 5.5`):** Run `/address-comments <PR#>`. It triages every unresolved thread (fix / answer / push back / out of scope), fixes what you approve, re-runs verification, and drafts replies. Nothing is committed, pushed, posted, or resolved until you say so.
 
 **Start a New Chat immediately when:** switching Plan → Build, switching tickets/PRs, hitting 2 failed fix attempts in a row, crossing ~50–60% context, or returning from a 15–30 min break on a big thread. Run `/handoff` first: it writes progress, dead ends, and the next step into `.grok/plans/AB<id>.md` and prints a one-line resume prompt for the new chat.
 
@@ -131,6 +132,7 @@ Then do these **3 quick repo customizations**:
 | `/self-review [ADO_ID]` | Isolated pre-PR audit against ADO acceptance criteria & standards | **`Grok 4.7 (xhigh)`** (`adversarial-reviewer`) for Claude-written code; **`Opus 5.5 (high)`** (`adversarial-reviewer-claude`) for Grok/Composer-written code |
 | `/handoff [ADO_ID]` | Before a fresh chat: write branch state, verified progress, dead ends, and the next step into the plan file's `## Handoff` section; print a resume prompt | Current chat model |
 | `/create-pr <ADO_ID>` | Draft high-signal PR description + `AB#` link and open via `gh` CLI | **`Composer 2.5`** / **`Sonnet 5.5`** |
+| `/address-comments [PR#]` | On your own PR: triage unresolved reviewer + Bugbot threads, fix approved ones, verify, draft replies; out-of-scope asks become ADO follow-ups | **`Sonnet 5.5`** |
 | `/review-pr <PR#>` | Peer PR review via `gh` + ADO ticket + 3 parallel read-only subagents | **`Opus 5.5`** or **`Grok 4.7 (high)`** |
 | `/ui-review <URL/view>` | Scoped single-tab Chrome visual, AG Grid, console & network audit | **`Sonnet 5.5`** (`ui-reviewer` subagent) |
 | `/api-call <request>` | Secret-safe REST & GraphQL calls using Postman `{{variables}}` | **`Composer 2.5`** / **`Sonnet 5.5`** |
@@ -178,7 +180,7 @@ grok-build-config/
 ├── mcp.json.example       # Template for Desktop App (~/.cursor/mcp.json)
 ├── config.toml.example    # Template for grok CLI (~/.grok/config.toml)
 ├── .gitattributes         # Enforces LF line endings on *.sh, *.mjs, *.mdc, *.md, and *.json
-├── skills/                # 11 skills (<skill-name>/SKILL.md): 10 slash commands + the model-invoked /grill
+├── skills/                # 12 skills (<skill-name>/SKILL.md): 11 slash commands + the model-invoked /grill
 ├── agents/                # 7 model-pinned read-only subagents synced to ~/.cursor/agents & repo .cursor/agents
 ├── rules/                 # 2 always-on rules + 5 glob-scoped stack rules (.mdc)
 ├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner) + deprecation-scan.mjs (expired-deprecation finder)

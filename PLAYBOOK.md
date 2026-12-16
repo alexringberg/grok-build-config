@@ -56,6 +56,8 @@ flowchart LR
     SelfRev --> C2
     C2 --> PR["/create-pr (gh CLI + AB# Link)"]
     PR --> Bugbot["Bugbot + CI + Human Review"]
+    Bugbot --> AddrC["/address-comments (triage, fix, draft replies)"]
+    AddrC --> Bugbot
 
     PeerPR["Teammate PR (gh CLI)"] --> PeerChat["Peer Review Chat (/review-pr)"]
     ADO --> PeerChat
@@ -66,6 +68,7 @@ flowchart LR
 ### How Each Ticket Flows
 1. **Chat 1 — Plan (`Opus 5.5`):** Run `/ticket-plan <ADO_ID>`. Opus fans out read-only `explore` subagents, then runs [`grill`](skills/grill/SKILL.md): one question per message, each with a recommended answer, until no high-impact decision is open (and it proposes `GLOSSARY.md` additions for new terms). It saves the plan, with the decisions and assumptions, to `.grok/plans/AB<id>.md` (gitignored, one file per ticket). Review/edit it, then close Chat 1.
 2. **Chat 2 — Build, Self-Review & PR (`Sonnet 5.5`, switching to `Composer 2.5` for chores):** Start a fresh chat pointed at the plan file. Implement and run tests. When green, run `/self-review <ADO_ID>` right from Chat 2—it spawns an **isolated reviewer from the opposite model family** (`adversarial-reviewer` on Grok 4.7 for Claude-written code, `adversarial-reviewer-claude` on Opus 5.5 for Grok/Composer-written code). Fix findings, then run `/create-pr <ADO_ID>`.
+   - *When review comes back:* in a fresh chat, run `/address-comments <PR#>`. It triages every unresolved thread against the ticket, fixes only what you approve, pushes new commits (never a rewrite), and drafts replies for you to approve before posting.
    - *Large multi-layer epics only:* Split Chat 2 into 2–3 parallel Git worktree chats (one per independent slice, e.g., Backend vs. Frontend).
 3. **Teammate PRs — 1 Manager Chat (`/review-pr`):** The one place where a single manager chat fanning out 3 parallel read-only subagents wins cleanly.
 
@@ -178,6 +181,7 @@ This playbook links to the real files instead of copying them, so the two can't 
 | [`/self-review [id]`](skills/self-review/SKILL.md) | Isolated, opposite-model-family review of `origin/main...HEAD` against the ticket's acceptance criteria |
 | [`/handoff [id]`](skills/handoff/SKILL.md) | Writes the session's state into the plan file's `## Handoff` section (from git, not memory; only tests actually run count as verified) and prints a resume prompt for the next chat |
 | [`/create-pr <id>`](skills/create-pr/SKILL.md) | High-signal PR description with `AB#` link, opened via `gh` after you confirm |
+| [`/address-comments [pr]`](skills/address-comments/SKILL.md) | Your own PR: one GraphQL call fetches unresolved threads; triage table (Fix / Already done / Answer / Push back / Out of scope) approved in one reply; minimal fixes + verification; new commits only; drafted replies posted only after approval; resolves threads only if your team lets authors do that; recurring feedback goes to the retro inbox |
 | [`/review-pr <pr>`](skills/review-pr/SKILL.md) | Ticket-aware peer review with 3 parallel read-only reviewers; drafts calibrated comments |
 | [`/debug-datadog`](skills/debug-datadog/SKILL.md) | Logs/traces/monitors → root-cause brief; offers to hand off to `/ticket-plan` |
 | [`/ui-review`](skills/ui-review/SKILL.md) | Delegates a scoped UI check to `ui-reviewer` in your real Chrome |
