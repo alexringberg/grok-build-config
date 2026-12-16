@@ -47,7 +47,7 @@ Give one verdict:
 - Edited migration already on the base branch → always 🔴: revert the edit and add a new migration.
 
 ## 6. Test Steps for the Story's Tasks
-Map the checks onto the user story's standard tasks, and offer to add them to the plan file and the PR's *Verification* section:
+Map the checks onto the user story's standard tasks, and offer to add them to the plan's **Verification & Test Plan** section (under its matching `###` headings) and the PR's *Verification* section:
 - **Dev Testing:** apply on a local/dev database; run `Down()` then `Up()` again; for split releases, run the old code against the new schema.
 - **Non-Prod Testing:** run the idempotent script against non-prod data at realistic volume; record duration and any blocking/locks; verify the backfill completed.
 - **Smoke Testing:** after deploy, confirm the `__EFMigrationsHistory` row, exercise the affected endpoints/grids, and watch Datadog error rate and latency for the affected services.

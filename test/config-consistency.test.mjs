@@ -58,6 +58,25 @@ test("skill and agent counts in the README match the repo", () => {
   for (const [, n] of README.matchAll(/\b(\d+) (?:model-pinned )?read-only subagents\b/g)) assert.equal(+n, agents.length, `README says ${n} subagents`);
 });
 
+test("the plan template's sections match what the skills refer to", () => {
+  const template = read("skills/ticket-plan/plan-template.md");
+  assert.match(template, /^\*\*Status:\*\* Draft$/m, "plan template must start plans as **Status:** Draft");
+  const headings = [...template.matchAll(/^## (.+)$/gm)].map(([, h]) => h.trim());
+  assert.ok(headings.length >= 5, "plan template has too few ## sections");
+
+  const ticketPlan = read("skills/ticket-plan/SKILL.md");
+  for (const h of headings) assert.ok(ticketPlan.includes(`**${h}**`), `skills/ticket-plan/SKILL.md does not list the template section "${h}"`);
+
+  let refs = 0;
+  for (const { dir } of skills) {
+    for (const [, name] of read(`skills/${dir}/SKILL.md`).matchAll(/plan's \*\*([^*]+)\*\* section/g)) {
+      refs++;
+      assert.ok(headings.includes(name), `skills/${dir} refers to the plan's "${name}" section, which plan-template.md does not have`);
+    }
+  }
+  assert.ok(refs >= 3, `expected skills to refer to plan sections as "the plan's **Name** section", found ${refs}`);
+});
+
 test("tools that skills tell the agent to run exist", () => {
   for (const { dir } of skills) {
     for (const [, tool] of read(`skills/${dir}/SKILL.md`).matchAll(/\.cursor\/tools\/([\w-]+\.mjs)/g)) {

@@ -19,7 +19,7 @@ Use at any New-Chat trigger (context past ~50–60%, two failed fixes in a row, 
 - Tests and builds: report only commands **actually run in this chat**, with their last result. Anything not run is "not run", never "passing".
 
 ## 3. Write the `## Handoff` Section
-Replace any existing `## Handoff` section at the end of the plan file (keep the plan above it intact), and tick the plan's checklist items that are truly done. Keep it under ~50 lines; point at `file:line` instead of pasting code.
+Replace any existing `## Handoff` section at the end of the plan file (keep the plan above it intact, including its `**Status:**` line), and tick items in the plan's **Build Slices** section that are truly done. Keep it under ~50 lines; point at `file:line` instead of pasting code.
 
 ```markdown
 ## Handoff (YYYY-MM-DD HH:MM, <model>, reason: <context | 2-strike | break | phase>)

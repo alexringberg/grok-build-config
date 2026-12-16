@@ -34,14 +34,19 @@ When given an ADO Work Item ID (or URL):
 ## 5. Save the Plan to `.grok/plans/AB<id>.md` (Do NOT edit production code yet)
 - Write the file yourself in this chat (`ticket-architect` is read-only, so it returns the plan text). One file per ticket keeps parallel worktrees and tickets from colliding.
 - Run `git check-ignore -q .grok/plans/` first. If it reports the folder is *not* ignored, warn the user (re-running `init-repo` adds it) so the plan never lands in a PR.
+- **Fill in [`plan-template.md`](plan-template.md) (in this skill's folder) exactly.** Keep every `## ` heading, in order and spelled as written, because `/implement`, `/handoff`, and `/migration-check` find sections by name. Write "None" under a heading that doesn't apply rather than deleting it. Replace every `<placeholder>`.
 
-The plan contains:
-1. **Ticket Summary & Acceptance Criteria Checklist** (`AB#<id>`)
+The template's sections:
+1. **Ticket Summary & Acceptance Criteria** (`AB#<id>`, with an AC checklist)
 2. **Decisions & Assumptions** (from the grill; plus anything still open and who owns it)
 3. **Proposed Approach** (and rejected alternatives if non-trivial), in `GLOSSARY.md` terms
 4. **Build Slices** (a `- [ ]` checklist of thin end-to-end behaviors in build order, riskiest first; each names the acceptance criterion it covers and the test that will prove it)
 5. **File-by-File Change Map** (exact paths + what changes)
-6. **Risk, Migration & Observability Notes** (DB zero-downtime, AWS IaC diff, Datadog logs/metrics)
-7. **Verification & Test Plan** (exact `dotnet test`, `typecheck`, frontend test, and manual steps)
+6. **Risk, Migration & Observability Notes** (DB zero-downtime, AWS IaC diff, Datadog logs/metrics, deprecation and legacy gates)
+7. **Verification & Test Plan** (exact automated commands, then steps for the story's **Dev Testing**, **Non-Prod Testing**, and **Smoke Testing** tasks)
 
-Wait for explicit user approval before switching to implementation. Then tell the user to close this chat and run `/implement AB<id>` in a fresh one.
+## 6. Get Approval and Record It
+- Save the plan with `**Status:** Draft`, show the user its path and a short summary, and ask for explicit approval.
+- If they ask for changes, edit the file and ask again. Status stays `Draft`.
+- On a clear yes, change the line to `**Status:** Approved YYYY-MM-DD` (today's date). Only the user's approval sets it; never mark a plan approved on your own.
+- Then tell the user to close this chat and run `/implement AB<id>` in a fresh one.

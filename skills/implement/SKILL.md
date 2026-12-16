@@ -10,7 +10,8 @@ argument-hint: "<ADO_ID or path to .grok/plans/AB<id>.md>"
 Chat 2 of the ticket flow (`Sonnet 5.5`, or `Composer 2.5` for chores). Start in a fresh chat.
 
 ## 1. Load and Check
-- Read `.grok/plans/AB<id>.md` (ID from the argument or the branch name). If it has no approved plan, stop and suggest `/ticket-plan`.
+- Read `.grok/plans/AB<id>.md` (ID from the argument or the branch name). No file: stop and suggest `/ticket-plan`.
+- Check its `**Status:**` line. `Approved YYYY-MM-DD`: go on. `Draft`: stop; the user approves it in the `/ticket-plan` chat, or edits the line themselves. No `**Status:**` line (a plan written before the template): ask once whether it is approved, and on a yes add `**Status:** Approved YYYY-MM-DD` under the title.
 - If it has a `## Handoff` section, resume from its **Next Step**, and treat **Dead Ends** as off-limits unless you have new evidence.
 - Read `AGENTS.md` (verification commands, gold-standard paths) and `GLOSSARY.md`.
 - Branch: if you're on `main`/`master`, propose `feature/AB<id>-<short-slug>` and create it only after a yes. Uncommitted changes that the handoff doesn't explain: stop and ask.
@@ -39,9 +40,10 @@ Batch questions for the end where you can; only stop mid-slice for the gates bel
 - **The same failure survives two fix attempts:** stop. Report the exact command and error and what you ruled out, and suggest `/handoff` (reason: 2-strike) and a fresh chat, possibly on the other model family.
 - The chat is getting long: finish the current slice, then suggest `/handoff`.
 
-Record any decision that changes the plan in its **Decisions & Assumptions** section, not just in chat.
+Record any decision that changes the plan in the plan's **Decisions & Assumptions** section, not just in chat. If an older plan lacks a section this skill names, add it with the heading from `/ticket-plan`'s `plan-template.md`.
 
 ## 5. Finish
-- Run the full verification from `AGENTS.md`: build, typecheck, lint, all tests, and the IaC diff if infra changed. Report the exact commands and results. Anything not run is "not run".
+- Run the full verification from `AGENTS.md` and the *Automated* part of the plan's **Verification & Test Plan** section: build, typecheck, lint, all tests, and the IaC diff if infra changed. Report the exact commands and results. Anything not run is "not run".
+- Tick the acceptance criteria in the plan's **Ticket Summary & Acceptance Criteria** section that a passing test now proves.
 - Show a table mapping each acceptance criterion to the test(s) that prove it, plus any deviations from the plan.
 - Next: `/self-review AB<id>`, then `/ui-review` (frontend) or `/api-call` (API), then `/create-pr AB<id>`.

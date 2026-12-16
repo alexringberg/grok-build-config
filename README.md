@@ -113,7 +113,7 @@ Then do these **3 quick repo customizations**:
 ## Daily Workflow Cheat Sheet
 
 ### How to Run a Ticket (The 2-Chat Hybrid)
-1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → answer its grilling questions one at a time (each comes with a recommended answer, so "yes" works) → review/edit the plan it saves to `.grok/plans/AB<id>.md` (gitignored, one per ticket) → **close Chat 1**.
+1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → answer its grilling questions one at a time (each comes with a recommended answer, so "yes" works) → review/edit the plan it saves to `.grok/plans/AB<id>.md` (gitignored, one per ticket, always in the same [template](skills/ticket-plan/plan-template.md)) → say yes, which sets its `**Status:**` line to `Approved` (`/implement` won't start on a `Draft`) → **close Chat 1**.
 2. **Chat 2 — Build, Audit & PR (`Claude Sonnet 5.5`, or `Composer 2.5` for chores):**
    - Start a fresh chat and run `/implement <ADO_ID>`: it confirms the plan's build slices, then builds them one at a time test-first (`tdd`), ticking each off in the plan and stopping at scope, legacy, or deprecation gates and after two failed fixes.
    - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(spawns an isolated reviewer from the other model family: Grok 4.7 for Claude-written code, Opus 5.5 for Grok/Composer-written code)*.
