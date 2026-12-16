@@ -51,7 +51,7 @@ Rather than running one bloated "all-in-one manager" chat (which loses steerabil
 flowchart LR
     ADO["ADO Ticket (Scoped MCP)"] --> C1["Chat 1: Plan (Opus 5.5 + explore subagents)"]
     C1 --> PlanFile["Approved plan (.grok/plans/AB#.md)"]
-    PlanFile --> C2["Chat 2: Implement & Test (Sonnet 5.5 / Composer 2.5)"]
+    PlanFile --> C2["Chat 2: /implement, slice by slice, test-first (Sonnet 5.5 / Composer 2.5)"]
     C2 --> SelfRev["/self-review (Isolated Subagent: Opposite Model)"]
     SelfRev --> C2
     C2 --> PR["/create-pr (gh CLI + AB# Link)"]
@@ -67,7 +67,7 @@ flowchart LR
 
 ### How Each Ticket Flows
 1. **Chat 1 — Plan (`Opus 5.5`):** Run `/ticket-plan <ADO_ID>`. Opus fans out read-only `explore` subagents, then runs [`grill`](skills/grill/SKILL.md): one question per message, each with a recommended answer, until no high-impact decision is open (and it proposes `GLOSSARY.md` additions for new terms). It saves the plan, with the decisions and assumptions, to `.grok/plans/AB<id>.md` (gitignored, one file per ticket). Review/edit it, then close Chat 1.
-2. **Chat 2 — Build, Self-Review & PR (`Sonnet 5.5`, switching to `Composer 2.5` for chores):** Start a fresh chat pointed at the plan file. Implement and run tests. When green, run `/self-review <ADO_ID>` right from Chat 2—it spawns an **isolated reviewer from the opposite model family** (`adversarial-reviewer` on Grok 4.7 for Claude-written code, `adversarial-reviewer-claude` on Opus 5.5 for Grok/Composer-written code). Fix findings, then run `/create-pr <ADO_ID>`.
+2. **Chat 2 — Build, Self-Review & PR (`Sonnet 5.5`, switching to `Composer 2.5` for chores):** Start a fresh chat and run [`/implement <ADO_ID>`](skills/implement/SKILL.md). It turns the plan into thin vertical slices (or reuses the plan's **Build Slices**), builds each test-first via [`tdd`](skills/tdd/SKILL.md), runs the `AGENTS.md` checks, ticks the slice in the plan, and optionally commits it. It stops at the scope, legacy, and deprecation gates, and after two failed fixes it suggests `/handoff`. When green, run `/self-review <ADO_ID>` right from Chat 2—it spawns an **isolated reviewer from the opposite model family** (`adversarial-reviewer` on Grok 4.7 for Claude-written code, `adversarial-reviewer-claude` on Opus 5.5 for Grok/Composer-written code). Fix findings, then run `/create-pr <ADO_ID>`.
    - *When review comes back:* in a fresh chat, run `/address-comments <PR#>`. It triages every unresolved thread against the ticket, fixes only what you approve, pushes new commits (never a rewrite), and drafts replies for you to approve before posting.
    - *Large multi-layer epics only:* Split Chat 2 into 2–3 parallel Git worktree chats (one per independent slice, e.g., Backend vs. Frontend).
 3. **Teammate PRs — 1 Manager Chat (`/review-pr`):** The one place where a single manager chat fanning out 3 parallel read-only subagents wins cleanly.
@@ -178,6 +178,8 @@ This playbook links to the real files instead of copying them, so the two can't 
 | :--- | :--- |
 | [`/ticket-plan <id>`](skills/ticket-plan/SKILL.md) | ADO ticket + codebase (+ Datadog for bugs) → plan saved to `.grok/plans/AB<id>.md`; no code until you approve |
 | [`/grill [topic]`](skills/grill/SKILL.md) | **Model-invoked** (no `disable-model-invocation`): the agent also uses it on its own when requirements are unclear. One question at a time with a recommended answer; challenges terms against `GLOSSARY.md`; ends with decisions, assumptions, open items, and a proposed glossary diff. `/ticket-plan` calls it |
+| [`/implement <id>`](skills/implement/SKILL.md) | Chat 2: resumes from a `## Handoff` if present; confirms build slices; per slice: `tdd` loop → targeted tests + build/typecheck → tick in plan → optional commit (never pushes); gates for scope, legacy, deprecation, glossary, and the 2-strike rule; finishes with full verification and an AC → test table |
+| [`/tdd`](skills/tdd/SKILL.md) | **Model-invoked.** Red (seen failing) → green (smallest change) → refactor, one behavior at a time; uses the repo's existing test frameworks; behavior-level assertions; says when TDD doesn't fit (layout, IaC, migrations) instead of writing hollow tests |
 | [`/self-review [id]`](skills/self-review/SKILL.md) | Isolated, opposite-model-family review of `origin/main...HEAD` against the ticket's acceptance criteria |
 | [`/handoff [id]`](skills/handoff/SKILL.md) | Writes the session's state into the plan file's `## Handoff` section (from git, not memory; only tests actually run count as verified) and prints a resume prompt for the next chat |
 | [`/create-pr <id>`](skills/create-pr/SKILL.md) | High-signal PR description with `AB#` link, opened via `gh` after you confirm |

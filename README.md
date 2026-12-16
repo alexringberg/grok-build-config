@@ -26,7 +26,7 @@ Install once on your machine:
 ## Full Setup Guide (~10 Minutes)
 
 ### Step 1: Clone & Sync Global Skills, Subagents, and Tools
-Installs your 12 skills, 7 model-pinned read-only subagents, and the `api-call.mjs` and `deprecation-scan.mjs` tools into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
+Installs your 14 skills, 7 model-pinned read-only subagents, and the `api-call.mjs` and `deprecation-scan.mjs` tools into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
 
 **Windows (PowerShell):**
 ```powershell
@@ -115,7 +115,7 @@ Then do these **3 quick repo customizations**:
 ### How to Run a Ticket (The 2-Chat Hybrid)
 1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → answer its grilling questions one at a time (each comes with a recommended answer, so "yes" works) → review/edit the plan it saves to `.grok/plans/AB<id>.md` (gitignored, one per ticket) → **close Chat 1**.
 2. **Chat 2 — Build, Audit & PR (`Claude Sonnet 5.5`, or `Composer 2.5` for chores):**
-   - Start a fresh chat: *"Read `.grok/plans/AB<id>.md` and implement step by step, running tests as we go."*
+   - Start a fresh chat and run `/implement <ADO_ID>`: it confirms the plan's build slices, then builds them one at a time test-first (`tdd`), ticking each off in the plan and stopping at scope, legacy, or deprecation gates and after two failed fixes.
    - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(spawns an isolated reviewer from the other model family: Grok 4.7 for Claude-written code, Opus 5.5 for Grok/Composer-written code)*.
    - Fix anything flagged, run `/ui-review <URL/view>` (if frontend) or `/api-call` (if API), then run `/create-pr <ADO_ID>`.
 3. **After review — Address Feedback (fresh chat, `Sonnet 5.5`):** Run `/address-comments <PR#>`. It triages every unresolved thread (fix / answer / push back / out of scope), fixes what you approve, re-runs verification, and drafts replies. Nothing is committed, pushed, posted, or resolved until you say so.
@@ -127,9 +127,10 @@ Then do these **3 quick repo customizations**:
 | Command | Purpose | Model Used |
 | :--- | :--- | :--- |
 | `/ticket-plan <ADO_ID>` | Pull ADO ticket, check >1-yr legacy & deprecation gates, grill you on open decisions, save plan to `.grok/plans/AB<id>.md` | **`Opus 5.5`** (`ticket-architect` subagent) |
-| *(Daily coding chat)* | Implement the plan, write tests, debug | **`Sonnet 5.5`** default / **`Composer 2.5`** chores |
+| `/implement <ADO_ID>` | Build the approved plan one vertical slice at a time, test-first; tick slices in the plan; full verification and an AC → test table at the end | **`Sonnet 5.5`** default / **`Composer 2.5`** chores |
 | `/grill [topic]` | One-question-at-a-time interview until a plan or idea has no open decisions; keeps `GLOSSARY.md` honest. Also picked up automatically by the agent when requirements are unclear | Current chat model |
 | `/self-review [ADO_ID]` | Isolated pre-PR audit against ADO acceptance criteria & standards | **`Grok 4.7 (xhigh)`** (`adversarial-reviewer`) for Claude-written code; **`Opus 5.5 (high)`** (`adversarial-reviewer-claude`) for Grok/Composer-written code |
+| `/tdd` *(model-invoked)* | Red-green-refactor with the repo's own test frameworks; the agent also uses it on its own for testable changes, and `/implement` runs every slice through it | Current chat model |
 | `/handoff [ADO_ID]` | Before a fresh chat: write branch state, verified progress, dead ends, and the next step into the plan file's `## Handoff` section; print a resume prompt | Current chat model |
 | `/create-pr <ADO_ID>` | Draft high-signal PR description + `AB#` link and open via `gh` CLI | **`Composer 2.5`** / **`Sonnet 5.5`** |
 | `/address-comments [PR#]` | On your own PR: triage unresolved reviewer + Bugbot threads, fix approved ones, verify, draft replies; out-of-scope asks become ADO follow-ups | **`Sonnet 5.5`** |
@@ -180,7 +181,7 @@ grok-build-config/
 ├── mcp.json.example       # Template for Desktop App (~/.cursor/mcp.json)
 ├── config.toml.example    # Template for grok CLI (~/.grok/config.toml)
 ├── .gitattributes         # Enforces LF line endings on *.sh, *.mjs, *.mdc, *.md, and *.json
-├── skills/                # 12 skills (<skill-name>/SKILL.md): 11 slash commands + the model-invoked /grill
+├── skills/                # 14 skills (<skill-name>/SKILL.md): 12 slash commands + the model-invoked /grill and /tdd
 ├── agents/                # 7 model-pinned read-only subagents synced to ~/.cursor/agents & repo .cursor/agents
 ├── rules/                 # 2 always-on rules + 5 glob-scoped stack rules (.mdc)
 ├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner) + deprecation-scan.mjs (expired-deprecation finder)

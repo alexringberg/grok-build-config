@@ -39,8 +39,9 @@ The plan contains:
 1. **Ticket Summary & Acceptance Criteria Checklist** (`AB#<id>`)
 2. **Decisions & Assumptions** (from the grill; plus anything still open and who owns it)
 3. **Proposed Approach** (and rejected alternatives if non-trivial), in `GLOSSARY.md` terms
-4. **File-by-File Change Map** (exact paths + what changes)
-5. **Risk, Migration & Observability Notes** (DB zero-downtime, AWS IaC diff, Datadog logs/metrics)
-6. **Verification & Test Plan** (exact `dotnet test`, `typecheck`, frontend test, and manual steps)
+4. **Build Slices** (a `- [ ]` checklist of thin end-to-end behaviors in build order, riskiest first; each names the acceptance criterion it covers and the test that will prove it)
+5. **File-by-File Change Map** (exact paths + what changes)
+6. **Risk, Migration & Observability Notes** (DB zero-downtime, AWS IaC diff, Datadog logs/metrics)
+7. **Verification & Test Plan** (exact `dotnet test`, `typecheck`, frontend test, and manual steps)
 
-Wait for explicit user approval before switching to implementation.
+Wait for explicit user approval before switching to implementation. Then tell the user to close this chat and run `/implement AB<id>` in a fresh one.

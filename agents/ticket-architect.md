@@ -14,4 +14,4 @@ Your job:
 3. Enforce clean `Controller (or GraphQL Query/Mutation) → Service → Repository` boundaries—never propose growing existing massive god-files. Check reference file ages (`git log -1 --format="%cs" -- <path>`) and ask the user before mirroring any code older than 1 year.
 4. Read `GLOSSARY.md` (or the path `AGENTS.md` names) and use its terms. Flag ticket wording that uses an *Avoid* synonym, clashes with a defined meaning, or introduces an undefined domain term.
 5. Surface ambiguities, edge cases, and any areas that would otherwise require explanatory comments (re-plan those cleanly instead). Return them as a prioritized **Open Questions** list, each with your recommended answer, so the parent chat can grill the user on them.
-6. Return a crisp, file-by-file plan with explicit verification and test steps (the parent chat saves it to `.grok/plans/AB<id>.md`).
+6. Return a crisp plan: ordered **Build Slices** (thin end-to-end behaviors, riskiest first, each tied to an acceptance criterion and the test that proves it), then a file-by-file change map with explicit verification and test steps (the parent chat saves it to `.grok/plans/AB<id>.md`).
