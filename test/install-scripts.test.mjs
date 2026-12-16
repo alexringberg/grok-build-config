@@ -127,4 +127,34 @@ test("init-repo sets up a repo, ignores local files, and is safe to re-run", () 
   const agentsMd = fs.readFileSync(path.join(target, "AGENTS.md"), "utf8");
   assert.match(agentsMd, /Gold-Standard Reference Examples/);
   assert.match(agentsMd, /Deprecation Syntax/);
+  assert.match(agentsMd, /GLOSSARY\.md/);
+  assert.match(fs.readFileSync(path.join(target, "GLOSSARY.md"), "utf8"), /# Domain Glossary/);
+});
+
+test("init-repo never overwrites a curated glossary, not even with --force", () => {
+  const target = path.join(tmp, "glossary-repo");
+  fs.mkdirSync(path.join(target, "docs"), { recursive: true });
+  const force = IS_WINDOWS ? ["-TargetRepo", target, "-Force"] : [target, "--force"];
+
+  fs.writeFileSync(path.join(target, "GLOSSARY.md"), "**Settlement**: ours\n");
+  runScript("init-repo", force, {});
+  assert.equal(fs.readFileSync(path.join(target, "GLOSSARY.md"), "utf8"), "**Settlement**: ours\n");
+
+  // A repo that keeps its glossary under docs/ does not get a second one at the root.
+  fs.rmSync(path.join(target, "GLOSSARY.md"));
+  fs.writeFileSync(path.join(target, "docs", "GLOSSARY.md"), "**Trade**: ours\n");
+  runScript("init-repo", force, {});
+  assert.ok(!fs.existsSync(path.join(target, "GLOSSARY.md")), "created a duplicate root GLOSSARY.md");
+});
+
+test("both adversarial reviewers share an identical body", () => {
+  const body = (name) =>
+    fs
+      .readFileSync(path.join(REPO, "agents", `${name}.md`), "utf8")
+      .replace(/\r\n/g, "\n")
+      .split("-->")
+      .slice(1)
+      .join("-->")
+      .trim();
+  assert.equal(body("adversarial-reviewer"), body("adversarial-reviewer-claude"));
 });

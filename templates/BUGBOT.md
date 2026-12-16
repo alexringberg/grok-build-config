@@ -6,6 +6,7 @@ Focus strictly on high-signal defects. Ignore formatting or style issues already
 - **Layering & God-Files:** Flag business logic or direct DB access inside REST Controllers or GraphQL Queries/Mutations (must go through Services → Repositories), and flag adding substantial new logic onto oversized legacy files instead of extracting clean classes.
 - **Minimal Comments:** Flag excessive narrator comments that explain *what* the code does—recommend clearer naming/structure (or explicit tech-debt tracking if unavoidable).
 - **Deprecation Hygiene:** Flag any newly added call site depending on deprecated code, any newly deprecated symbol missing an explicit expiration date and replacement pointer, and any past-expiration deprecated code touched by the PR.
+- **Domain Language:** If the repo has a `GLOSSARY.md`, flag new domain names (classes, DTO/GraphQL fields, columns, UI labels) that use a term it lists under *Avoid*, or introduce a second name for a concept it already defines.
 - **Async & Cancellation:** Flag blocking calls on async code (`.Result`, `.Wait()`, `.GetAwaiter().GetResult()`) and missing `CancellationToken` propagation in controllers, handlers, and repository/HTTP calls.
 - **DI Lifetimes:** Flag `Scoped` services injected into `Singleton` services (captive dependency bug).
 - **Data Access:** Flag N+1 queries inside loops, unbounded queries without pagination/limits, and destructive EF Core / SQL migrations (column/table drops or non-nullable columns without defaults).

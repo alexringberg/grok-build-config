@@ -158,6 +158,14 @@ copy_template_safe "templates/BUGBOT.md" "$TARGET_CURSOR/BUGBOT.md"
 copy_template_safe "templates/api-vars.example.json" "$TARGET_CURSOR/api-vars.example.json"
 copy_template_safe "templates/retro-inbox.md" "$TARGET_GROK/retros/inbox.md"
 
+# The glossary is curated team knowledge: create it once, never overwrite it (not even with --force).
+if [ -f "$TARGET_REPO/GLOSSARY.md" ] || [ -f "$TARGET_REPO/docs/GLOSSARY.md" ]; then
+  echo "[SKIP] GLOSSARY.md already exists (never overwritten)"
+else
+  cp "$REPO_ROOT/templates/GLOSSARY.md" "$TARGET_REPO/GLOSSARY.md"
+  echo "[OK] Created $TARGET_REPO/GLOSSARY.md"
+fi
+
 if [ "$INCLUDE_CHROME_MCP" = true ]; then
   copy_template_safe "templates/frontend-mcp.json" "$TARGET_CURSOR/mcp.json"
   if [ "$INCLUDE_LEGACY_GROK_CLI" = true ]; then
@@ -177,6 +185,7 @@ echo "[Next Steps]"
 echo "1. Drop your Postman Environment export at $TARGET_REPO/.cursor/local/postman.env.json and set ALLOWED_HOSTS inside it."
 echo "2. Customize AGENTS.md: verification commands, 2-3 gold-standard paths, and one deprecation example."
 echo "   (.cursor/rules and .cursor/agents are overwritten on every run; edit them in grok-build-config instead.)"
+echo "   Seed GLOSSARY.md with 5-10 core business terms (/grill adds more as tickets surface them), and commit it."
 if [ "$INCLUDE_CHROME_MCP" = true ]; then
   echo "3. In Chrome (v144+), enable chrome://inspect/#remote-debugging so /ui-review can attach to your signed-in tab."
 fi

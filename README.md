@@ -26,7 +26,7 @@ Install once on your machine:
 ## Full Setup Guide (~10 Minutes)
 
 ### Step 1: Clone & Sync Global Skills, Subagents, and Tools
-Installs your 8 slash-command skills, 7 model-pinned read-only subagents, and `api-call.mjs` into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
+Installs your 9 skills, 7 model-pinned read-only subagents, and `api-call.mjs` into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
 
 **Windows (PowerShell):**
 ```powershell
@@ -77,7 +77,7 @@ Restart and complete OAuth when prompted (or pass `DD_API_KEY` / `DD_APPLICATION
 ---
 
 ### Step 4: Bootstrap Any Work Repository
-Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.cursor/agents/*.md`), `preToolUse` safety hooks (`.cursor/hooks.json` + `.cursor/hooks/safety-guard.mjs`), `api-call.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, `.grok/retros/inbox.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, `.grok/plans/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`** (worktree-safe).
+Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.cursor/agents/*.md`), `preToolUse` safety hooks (`.cursor/hooks.json` + `.cursor/hooks/safety-guard.mjs`), `api-call.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, `GLOSSARY.md` (created once, never overwritten), `.grok/retros/inbox.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, `.grok/plans/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`** (worktree-safe).
 
 **Windows (PowerShell):**
 ```powershell
@@ -99,8 +99,9 @@ Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.curso
 
 Then do these **3 quick repo customizations**:
 1. **Customize `AGENTS.md`** (the only per-repo file you edit; `init-repo` never overwrites it): set your exact `dotnet test`, `typecheck`, `lint`, and IaC diff commands, paste 2–3 paths to your cleanest modern slices (REST, GraphQL, AG Grid), and one real example of your team's deprecation attribute/tag syntax.
+   - **Seed `GLOSSARY.md`** with 5–10 core business terms and commit it. `/grill` proposes more as tickets surface them, and the reviewers flag code that uses a listed *Avoid* synonym. `init-repo` creates it once and never overwrites it, even with `-Force`; a repo that keeps one at `docs/GLOSSARY.md` is left alone.
    - `.cursor/rules/` and `.cursor/agents/` are **managed files**: `init-repo` overwrites them on every run, so change them here in `grok-build-config` and re-run it.
-   - *Repos set up before this change:* copy the *Gold-Standard Reference Examples* and *Deprecation Syntax* sections from `templates/AGENTS.md` into the repo's `AGENTS.md`, and move anything you added to `05-coding-standards.mdc` there **before** re-running `init-repo`.
+   - *Repos set up before this change:* copy the *Gold-Standard Reference Examples* and *Deprecation Syntax* sections from `templates/AGENTS.md` (and now *Domain Glossary*) into the repo's `AGENTS.md`, and move anything you added to `05-coding-standards.mdc` there **before** re-running `init-repo`.
 2. **Postman API calls (`/api-call`):** Export your Postman Environment JSON to `<repo>/.cursor/local/postman.env.json` (or `~/.cursor/local/postman.env.json`) and add an `ALLOWED_HOSTS` variable (e.g., `localhost,*.dev.yourcompany.com`).
    - *Security model:* `api-call.mjs` defaults strictly to `localhost`/`127.0.0.1`/`::1`, refuses requests to any unlisted host, disables automatic redirects (`redirect: "manual"`), redacts secret values from output, and blocks prod writes. `.cursorignore` + `safety-guard.mjs` act as additional tripwires against direct file reads (the hook also guards the `gh`, `az`, AWS SSO, .NET user-secrets, npm, NuGet, and Docker credential files, and blocks commands that print tokens or dump environment variables; see [PLAYBOOK.md → Guardrails](./PLAYBOOK.md#guardrails-hooks)).
 3. **Real-Chrome UI review (`/ui-review`):** In Chrome (v144+), open `chrome://inspect/#remote-debugging`, enable remote debugging, sign into your corporate app normally, and click **Allow** once when Grok attaches.
@@ -112,7 +113,7 @@ Then do these **3 quick repo customizations**:
 ## Daily Workflow Cheat Sheet
 
 ### How to Run a Ticket (The 2-Chat Hybrid)
-1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → review/edit the plan it saves to `.grok/plans/AB<id>.md` (gitignored, one per ticket) → **close Chat 1**.
+1. **Chat 1 — Plan (`Claude Opus 5.5`):** Run `/ticket-plan <ADO_ID>` → answer its grilling questions one at a time (each comes with a recommended answer, so "yes" works) → review/edit the plan it saves to `.grok/plans/AB<id>.md` (gitignored, one per ticket) → **close Chat 1**.
 2. **Chat 2 — Build, Audit & PR (`Claude Sonnet 5.5`, or `Composer 2.5` for chores):**
    - Start a fresh chat: *"Read `.grok/plans/AB<id>.md` and implement step by step, running tests as we go."*
    - When tests pass, stay in Chat 2 and run `/self-review <ADO_ID>` *(spawns an isolated reviewer from the other model family: Grok 4.7 for Claude-written code, Opus 5.5 for Grok/Composer-written code)*.
@@ -124,8 +125,9 @@ Then do these **3 quick repo customizations**:
 
 | Command | Purpose | Model Used |
 | :--- | :--- | :--- |
-| `/ticket-plan <ADO_ID>` | Pull ADO ticket, check >1-yr legacy & deprecation gates, save plan to `.grok/plans/AB<id>.md` | **`Opus 5.5`** (`ticket-architect` subagent) |
+| `/ticket-plan <ADO_ID>` | Pull ADO ticket, check >1-yr legacy & deprecation gates, grill you on open decisions, save plan to `.grok/plans/AB<id>.md` | **`Opus 5.5`** (`ticket-architect` subagent) |
 | *(Daily coding chat)* | Implement the plan, write tests, debug | **`Sonnet 5.5`** default / **`Composer 2.5`** chores |
+| `/grill [topic]` | One-question-at-a-time interview until a plan or idea has no open decisions; keeps `GLOSSARY.md` honest. Also picked up automatically by the agent when requirements are unclear | Current chat model |
 | `/self-review [ADO_ID]` | Isolated pre-PR audit against ADO acceptance criteria & standards | **`Grok 4.7 (xhigh)`** (`adversarial-reviewer`) for Claude-written code; **`Opus 5.5 (high)`** (`adversarial-reviewer-claude`) for Grok/Composer-written code |
 | `/create-pr <ADO_ID>` | Draft high-signal PR description + `AB#` link and open via `gh` CLI | **`Composer 2.5`** / **`Sonnet 5.5`** |
 | `/review-pr <PR#>` | Peer PR review via `gh` + ADO ticket + 3 parallel read-only subagents | **`Opus 5.5`** or **`Grok 4.7 (high)`** |
@@ -174,7 +176,7 @@ grok-build-config/
 ├── mcp.json.example       # Template for Desktop App (~/.cursor/mcp.json)
 ├── config.toml.example    # Template for grok CLI (~/.grok/config.toml)
 ├── .gitattributes         # Enforces LF line endings on *.sh, *.mjs, *.mdc, *.md, and *.json
-├── skills/                # 8 slash-command skills (<skill-name>/SKILL.md)
+├── skills/                # 9 skills (<skill-name>/SKILL.md): 8 slash commands + the model-invoked /grill
 ├── agents/                # 7 model-pinned read-only subagents synced to ~/.cursor/agents & repo .cursor/agents
 ├── rules/                 # 2 always-on rules + 5 glob-scoped stack rules (.mdc)
 ├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner)

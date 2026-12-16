@@ -64,7 +64,7 @@ flowchart LR
 ```
 
 ### How Each Ticket Flows
-1. **Chat 1 — Plan (`Opus 5.5`):** Run `/ticket-plan <ADO_ID>`. Opus fans out read-only `explore` subagents, asks clarifying questions, and saves the plan to `.grok/plans/AB<id>.md` (gitignored, one file per ticket). Review/edit it, then close Chat 1.
+1. **Chat 1 — Plan (`Opus 5.5`):** Run `/ticket-plan <ADO_ID>`. Opus fans out read-only `explore` subagents, then runs [`grill`](skills/grill/SKILL.md): one question per message, each with a recommended answer, until no high-impact decision is open (and it proposes `GLOSSARY.md` additions for new terms). It saves the plan, with the decisions and assumptions, to `.grok/plans/AB<id>.md` (gitignored, one file per ticket). Review/edit it, then close Chat 1.
 2. **Chat 2 — Build, Self-Review & PR (`Sonnet 5.5`, switching to `Composer 2.5` for chores):** Start a fresh chat pointed at the plan file. Implement and run tests. When green, run `/self-review <ADO_ID>` right from Chat 2—it spawns an **isolated reviewer from the opposite model family** (`adversarial-reviewer` on Grok 4.7 for Claude-written code, `adversarial-reviewer-claude` on Opus 5.5 for Grok/Composer-written code). Fix findings, then run `/create-pr <ADO_ID>`.
    - *Large multi-layer epics only:* Split Chat 2 into 2–3 parallel Git worktree chats (one per independent slice, e.g., Backend vs. Frontend).
 3. **Teammate PRs — 1 Manager Chat (`/review-pr`):** The one place where a single manager chat fanning out 3 parallel read-only subagents wins cleanly.
@@ -125,6 +125,7 @@ Grok Build Desktop and the integrated CLI share `.cursor/` natively, so that is 
 ```text
 your-repo/
 ├── AGENTS.md                           # Concise repo map: build/test commands, core invariants
+├── GLOSSARY.md                         # Committed domain vocabulary; created once, never overwritten
 ├── .cursorignore                       # Blocks Desktop App from indexing local secrets/Postman exports
 ├── .cursor/                            # Grok Build Desktop & integrated CLI — PRIMARY
 │   ├── BUGBOT.md                       # Automated PR review rules for Bugbot (~90s gate)
@@ -170,6 +171,7 @@ This playbook links to the real files instead of copying them, so the two can't 
 | Command | What it does |
 | :--- | :--- |
 | [`/ticket-plan <id>`](skills/ticket-plan/SKILL.md) | ADO ticket + codebase (+ Datadog for bugs) → plan saved to `.grok/plans/AB<id>.md`; no code until you approve |
+| [`/grill [topic]`](skills/grill/SKILL.md) | **Model-invoked** (no `disable-model-invocation`): the agent also uses it on its own when requirements are unclear. One question at a time with a recommended answer; challenges terms against `GLOSSARY.md`; ends with decisions, assumptions, open items, and a proposed glossary diff. `/ticket-plan` calls it |
 | [`/self-review [id]`](skills/self-review/SKILL.md) | Isolated, opposite-model-family review of `origin/main...HEAD` against the ticket's acceptance criteria |
 | [`/create-pr <id>`](skills/create-pr/SKILL.md) | High-signal PR description with `AB#` link, opened via `gh` after you confirm |
 | [`/review-pr <pr>`](skills/review-pr/SKILL.md) | Ticket-aware peer review with 3 parallel read-only reviewers; drafts calibrated comments |
@@ -183,7 +185,7 @@ This playbook links to the real files instead of copying them, so the two can't 
 | Rule | Loads | Covers |
 | :--- | :--- | :--- |
 | [`00-workflow-core`](rules/00-workflow-core.mdc) | Always | `gh` CLI, ADO MCP, `AB#` traceability, verification, scope discipline |
-| [`05-coding-standards`](rules/05-coding-standards.mdc) | Always | Layering, legacy-age check, deprecation policy; points at `AGENTS.md` for repo-specific paths |
+| [`05-coding-standards`](rules/05-coding-standards.mdc) | Always | Layering, legacy-age check, deprecation policy, domain language (`GLOSSARY.md` names); points at `AGENTS.md` for repo-specific paths |
 | [`10-dotnet`](rules/10-dotnet.mdc) | `globs` | .NET idioms |
 | [`20-react-typescript`](rules/20-react-typescript.mdc) | `globs` | React/TS idioms |
 | [`30-ag-grid`](rules/30-ag-grid.mdc) | `globs` | AG Grid performance and module rules |

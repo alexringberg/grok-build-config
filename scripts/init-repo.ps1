@@ -172,6 +172,15 @@ foreach ($item in $templateCopies) {
     }
 }
 
+# The glossary is curated team knowledge: create it once, never overwrite it (not even with -Force).
+$glossaryPath = Join-Path $TargetRepo "GLOSSARY.md"
+if ((Test-Path -LiteralPath $glossaryPath) -or (Test-Path -LiteralPath (Join-Path $TargetRepo "docs\GLOSSARY.md"))) {
+    Write-Host "[SKIP] GLOSSARY.md already exists (never overwritten)"
+} else {
+    Copy-Item -LiteralPath (Join-Path $repoRoot "templates\GLOSSARY.md") -Destination $glossaryPath
+    Write-Host "[OK] Created $glossaryPath"
+}
+
 # 4. Automatically protect local secrets, ticket plans, and the retro inbox from being committed (worktree-safe)
 $secretIgnores = @(".cursor/local/", ".grok/local/", ".grok/plans/", ".grok/retros/inbox.md")
 Ensure-IgnoreEntries -FilePath (Join-Path $TargetRepo ".gitignore") -Entries $secretIgnores
@@ -185,6 +194,7 @@ Write-Host "[Next Steps]"
 Write-Host "1. Drop your Postman Environment export at $TargetRepo\.cursor\local\postman.env.json and set ALLOWED_HOSTS inside it."
 Write-Host "2. Customize AGENTS.md: verification commands, 2-3 gold-standard paths, and one deprecation example."
 Write-Host "   (.cursor/rules and .cursor/agents are overwritten on every run; edit them in grok-build-config instead.)"
+Write-Host "   Seed GLOSSARY.md with 5-10 core business terms (/grill adds more as tickets surface them), and commit it."
 if ($IncludeChromeMcp) {
     Write-Host "3. In Chrome (v144+), enable chrome://inspect/#remote-debugging so /ui-review can attach to your signed-in tab."
 }

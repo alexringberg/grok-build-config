@@ -26,6 +26,9 @@
 <!-- e.g. C#: [Obsolete("Use OrderQueryService.GetOrdersAsync instead. Expires 2027-06-30.")]
      TS:  /** @deprecated Use useOrdersQuery instead. Expires 2027-06-30. */ -->
 
+## Domain Glossary
+- Business terms live in `GLOSSARY.md` (repo root). Read it before naming new domain concepts; `/grill` proposes additions.
+
 ## Repo-Wide Invariants
 - Never commit secrets, `.env*` files, AWS keys, or Datadog API/App keys.
 - Never run destructive cloud commands (`cdk destroy`, `terraform destroy`, `aws ... delete-*`).

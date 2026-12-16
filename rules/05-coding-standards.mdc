@@ -30,4 +30,8 @@ alwaysApply: true
 ## 5. Gold-Standard Reference Examples
 - Before mirroring any existing code, check `AGENTS.md` → *Gold-Standard Reference Examples* and prefer those paths over older files.
 
+## 6. Domain Language
+- Name new domain classes, methods, DTOs, GraphQL fields, columns, and UI labels with `GLOSSARY.md` terms. Never introduce a listed *Avoid* synonym or a second name for an existing concept.
+- If a needed business term is missing or ambiguous, propose a glossary entry to the user instead of inventing one silently.
+
 <!-- Managed file: init-repo overwrites it on every run. Put repo-specific paths and syntax in AGENTS.md, not here. -->
