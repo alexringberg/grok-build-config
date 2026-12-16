@@ -27,6 +27,10 @@ Related to AB#<id>
 - **Scrutinize closely:** <migrations, IAM diffs, AG Grid perf/rowId, auth/tenancy, trade-offs>
 - **Out of scope:** <anything intentionally deferred>
 
+## Database Migrations <!-- only if the PR adds or edits migrations -->
+- **Verdict (`/migration-check`):** <✅ / ⚠️ conditions / 🔴 release plan>
+- **Non-Prod Testing:** <script duration, locks, backfill result>
+
 ## Verification
 - [ ] Backend (`dotnet build` / `dotnet test`): `<exact command & result>`
 - [ ] Frontend (`typecheck` / `lint` / tests): `<exact command & result>`

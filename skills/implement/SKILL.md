@@ -25,8 +25,9 @@ Chat 2 of the ticket flow (`Sonnet 5.5`, or `Composer 2.5` for chores). Start in
 For each unchecked slice:
 1. Follow the `tdd` skill: failing test (seen failing), smallest change to pass, refactor while green.
 2. Run the slice's targeted tests, then the build and typecheck for the touched side (backend and/or frontend) from `AGENTS.md`.
-3. Tick the slice in the plan file, and commit if agreed.
-4. Report in one or two lines: the slice, files touched, the commands run and their results, then move on.
+3. If the slice adds or edits an EF migration, run `migration-check` before ticking it. A 🔴 verdict means the slice needs splitting: stop and re-plan with the user.
+4. Tick the slice in the plan file, and commit if agreed.
+5. Report in one or two lines: the slice, files touched, the commands run and their results, then move on.
 
 Batch questions for the end where you can; only stop mid-slice for the gates below.
 

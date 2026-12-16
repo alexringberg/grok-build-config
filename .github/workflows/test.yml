@@ -29,7 +29,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - name: Syntax-check Node tools and hook
-        run: node --check tools/api-call.mjs && node --check tools/deprecation-scan.mjs && node --check hooks/safety-guard.mjs
+        shell: bash
+        run: for f in tools/*.mjs hooks/*.mjs; do node --check "$f"; done
       - name: Syntax-check shell scripts
         if: runner.os != 'Windows'
         run: for f in scripts/*.sh; do bash -n "$f"; done

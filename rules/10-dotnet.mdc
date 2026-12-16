@@ -15,7 +15,7 @@ alwaysApply: false
   - Use `.AsNoTracking()` for read-only queries.
   - Project to DTOs early (`.Select(...)`) rather than loading full entity graphs into memory.
   - Watch for N+1 queries inside loops and unbounded queries without pagination/limits.
-  - Treat migrations as zero-downtime: avoid dropping columns/tables or adding non-nullable columns without defaults in a single deployment.
+  - Treat migrations as zero-downtime: avoid dropping columns/tables or adding non-nullable columns without defaults in a single deployment. Run `migration-check` on every new or edited migration, and never edit one that's already on main.
 - **Structured Logging (Datadog-Ready):** Always use message templates (`_logger.LogInformation("Processed order {OrderId} for {TenantId}", orderId, tenantId)`)—never string interpolation (`$"..."`)—and never log secrets, tokens, or raw PII.
 - **Error Handling & Contracts:** Do not swallow exceptions (`catch {}`). Return ProblemDetails / typed error responses without leaking internal stack traces.
 - **Verification:** Run `dotnet build` and targeted `dotnet test --filter "..."` after edits.

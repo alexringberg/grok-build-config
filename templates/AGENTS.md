@@ -26,6 +26,12 @@
 <!-- e.g. C#: [Obsolete("Use OrderQueryService.GetOrdersAsync instead. Expires 2027-06-30.")]
      TS:  /** @deprecated Use useOrdersQuery instead. Expires 2027-06-30. */ -->
 
+## Database Migrations (Fill In; used by /migration-check)
+<!-- - Engine: SQL Server | Azure SQL | PostgreSQL | Aurora …
+     - Migrations run: before the app rollout | after it | at app startup (Database.Migrate())
+     - How: EF migration bundle | idempotent script in the pipeline | …
+     - Large / hot tables: dbo.Orders (~40M rows, constant writes), … -->
+
 ## Domain Glossary
 - Business terms live in `GLOSSARY.md` (repo root). Read it before naming new domain concepts; `/grill` proposes additions.
 

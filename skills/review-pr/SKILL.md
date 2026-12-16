@@ -16,6 +16,7 @@ argument-hint: "<PR_NUMBER_OR_URL>"
 
 ## 2. Fan Out 3 Parallel Specialized Subagents
 - For large PRs, inspect full surrounding files/callers (or check out into a temporary Git worktree `git fetch origin pull/<PR>/head:pr-<PR>` so your active branch stays undisturbed).
+- If the PR adds or edits migrations, run `node .cursor/tools/migration-scan.mjs --base origin/<baseRefName> --json` in the PR worktree and hand the output to `pr-reviewer-security`.
 - Spawn in parallel:
   1. `pr-reviewer-logic` — ADO ticket fidelity, business logic, .NET async/DI/EF Core, React/AG Grid behavior.
   2. `pr-reviewer-security` — AuthN/AuthZ, AWS IAM/IaC safety, DB migrations, Datadog PII/cardinality, XSS.

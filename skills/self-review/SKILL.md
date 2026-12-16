@@ -16,6 +16,7 @@ argument-hint: "[ADO_WORK_ITEM_ID]"
    - The active ADO work item ID (from arguments or `.grok/plans/AB<id>.md`).
    - Instructions to run `git status` and `git diff origin/main...HEAD` (adjust default branch if needed) and re-fetch the ADO acceptance criteria via `ado` MCP.
    - Instructions to inspect all .NET, TypeScript/React/AG Grid, AWS IaC, Datadog observability, and test changes.
+   - If the diff touches migrations: the output of `node .cursor/tools/migration-scan.mjs --json` (run it yourself first), so the reviewer judges real findings.
 4. Present the subagent's prioritized findings directly to the user (`file:line` citations):
    - **🔴 Must Fix Before PR**
    - **🟡 Should Consider**

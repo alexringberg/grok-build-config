@@ -26,7 +26,7 @@ Install once on your machine:
 ## Full Setup Guide (~10 Minutes)
 
 ### Step 1: Clone & Sync Global Skills, Subagents, and Tools
-Installs your 14 skills, 7 model-pinned read-only subagents, and the `api-call.mjs` and `deprecation-scan.mjs` tools into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
+Installs your 15 skills, 7 model-pinned read-only subagents, and the `api-call.mjs`, `deprecation-scan.mjs`, and `migration-scan.mjs` tools into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
 
 **Windows (PowerShell):**
 ```powershell
@@ -77,7 +77,7 @@ Restart and complete OAuth when prompted (or pass `DD_API_KEY` / `DD_APPLICATION
 ---
 
 ### Step 4: Bootstrap Any Work Repository
-Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.cursor/agents/*.md`), `preToolUse` safety hooks (`.cursor/hooks.json` + `.cursor/hooks/safety-guard.mjs`), `api-call.mjs`, `deprecation-scan.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, `GLOSSARY.md` (created once, never overwritten), `.grok/retros/inbox.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, `.grok/plans/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`** (worktree-safe).
+Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.cursor/agents/*.md`), `preToolUse` safety hooks (`.cursor/hooks.json` + `.cursor/hooks/safety-guard.mjs`), `api-call.mjs`, `deprecation-scan.mjs`, `migration-scan.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, `GLOSSARY.md` (created once, never overwritten), `.grok/retros/inbox.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, `.grok/plans/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`** (worktree-safe).
 
 **Windows (PowerShell):**
 ```powershell
@@ -101,7 +101,7 @@ Then do these **3 quick repo customizations**:
 1. **Customize `AGENTS.md`** (the only per-repo file you edit; `init-repo` never overwrites it): set your exact `dotnet test`, `typecheck`, `lint`, and IaC diff commands, paste 2–3 paths to your cleanest modern slices (REST, GraphQL, AG Grid), and one real example of your team's deprecation attribute/tag syntax.
    - **Seed `GLOSSARY.md`** with 5–10 core business terms and commit it. `/grill` proposes more as tickets surface them, and the reviewers flag code that uses a listed *Avoid* synonym. `init-repo` creates it once and never overwrites it, even with `-Force`; a repo that keeps one at `docs/GLOSSARY.md` is left alone.
    - `.cursor/rules/` and `.cursor/agents/` are **managed files**: `init-repo` overwrites them on every run, so change them here in `grok-build-config` and re-run it.
-   - *Repos set up before this change:* copy the *Gold-Standard Reference Examples* and *Deprecation Syntax* sections from `templates/AGENTS.md` (and now *Domain Glossary*) into the repo's `AGENTS.md`, and move anything you added to `05-coding-standards.mdc` there **before** re-running `init-repo`.
+   - *Repos set up before this change:* copy the *Gold-Standard Reference Examples* and *Deprecation Syntax* sections from `templates/AGENTS.md` (and now *Domain Glossary* and *Database Migrations*) into the repo's `AGENTS.md`, and move anything you added to `05-coding-standards.mdc` there **before** re-running `init-repo`.
 2. **Postman API calls (`/api-call`):** Export your Postman Environment JSON to `<repo>/.cursor/local/postman.env.json` (or `~/.cursor/local/postman.env.json`) and add an `ALLOWED_HOSTS` variable (e.g., `localhost,*.dev.yourcompany.com`).
    - *Security model:* `api-call.mjs` defaults strictly to `localhost`/`127.0.0.1`/`::1`, refuses requests to any unlisted host, disables automatic redirects (`redirect: "manual"`), redacts secret values from output, and blocks prod writes. `.cursorignore` + `safety-guard.mjs` act as additional tripwires against direct file reads (the hook also guards the `gh`, `az`, AWS SSO, .NET user-secrets, npm, NuGet, and Docker credential files, and blocks commands that print tokens or dump environment variables; see [PLAYBOOK.md → Guardrails](./PLAYBOOK.md#guardrails-hooks)).
 3. **Real-Chrome UI review (`/ui-review`):** In Chrome (v144+), open `chrome://inspect/#remote-debugging`, enable remote debugging, sign into your corporate app normally, and click **Allow** once when Grok attaches.
@@ -139,6 +139,7 @@ Then do these **3 quick repo customizations**:
 | `/api-call <request>` | Secret-safe REST & GraphQL calls using Postman `{{variables}}` | **`Composer 2.5`** / **`Sonnet 5.5`** |
 | `/debug-datadog <query>` | Pull live Datadog logs/APM traces/monitors and trace to code | **`Sonnet 5.5`** / **`Opus 5.5`** |
 | `/deprecation-scan [paths]` | Find deprecated code past (or within 30 days of) its expiration date, count remaining callers, and recommend remove / migrate / extend; offers ADO tasks. Runs `deprecation-scan.mjs`, which also works as a CI gate with `--fail-on-expired` | **`Sonnet 5.5`** / **`Composer 2.5`** |
+| `/migration-check [paths]` *(also model-invoked)* | Zero-downtime check of new/edited EF Core migrations and SQL scripts: scan, generate and read the real SQL, judge against your deploy order, verdict (✅ / ⚠️ / 🔴 expand-contract plan), and test steps for Dev / Non-Prod / Smoke Testing | **`Sonnet 5.5`** / **`Opus 5.5`** for 🔴 plans |
 | `/sprint-retro` | Biweekly audit of last 14d PR comments to upgrade & prune rules | **`Opus 5.5 (high)`** |
 
 ---
@@ -181,10 +182,10 @@ grok-build-config/
 ├── mcp.json.example       # Template for Desktop App (~/.cursor/mcp.json)
 ├── config.toml.example    # Template for grok CLI (~/.grok/config.toml)
 ├── .gitattributes         # Enforces LF line endings on *.sh, *.mjs, *.mdc, *.md, and *.json
-├── skills/                # 14 skills (<skill-name>/SKILL.md): 12 slash commands + the model-invoked /grill and /tdd
+├── skills/                # 15 skills (<skill-name>/SKILL.md): 12 slash commands + the model-invoked /grill, /tdd and /migration-check
 ├── agents/                # 7 model-pinned read-only subagents synced to ~/.cursor/agents & repo .cursor/agents
 ├── rules/                 # 2 always-on rules + 5 glob-scoped stack rules (.mdc)
-├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner) + deprecation-scan.mjs (expired-deprecation finder)
+├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner) + deprecation-scan.mjs (expired-deprecation finder) + migration-scan.mjs (zero-downtime migration checks)
 ├── hooks/                 # hooks.json + safety-guard.mjs (tripwire for secrets & destructive cmds)
 ├── templates/             # Per-repo templates (AGENTS.md, BUGBOT.md, .cursorignore, frontend MCPs)
 ├── scripts/               # sync-global.ps1/.sh and init-repo.ps1/.sh (Windows + macOS/Linux)
