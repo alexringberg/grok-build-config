@@ -9,3 +9,5 @@
 *.pfx
 *postman*env*.json
 appsettings.Production.json
+.npmrc
+.git-credentials

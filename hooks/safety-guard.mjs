@@ -6,6 +6,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 function respond(payload) {
   process.stdout.write(JSON.stringify(payload) + "\n");
@@ -67,6 +68,18 @@ const sensitiveFilePatterns = [
   /\.(pem|key|pfx|p12)$/i,
   /(^|\/)\.aws\/credentials$/i,
   /(^|\/)\.ssh\/(id_[^/]+|authorized_keys|config)$/i,
+  // Tokens written by the CLIs this setup asks everyone to sign in to (gh, az, aws sso)
+  /(^|\/)(\.config\/gh|GitHub CLI)\/hosts\.ya?ml$/i,
+  /(^|\/)\.azure\/(msal_token_cache[^/]*|accessTokens\.json|service_principal_entries[^/]*)$/i,
+  /(^|\/)\.aws\/(sso|cli)\/cache(\/|$)/i,
+  // .NET user secrets (Windows: %APPDATA%\Microsoft\UserSecrets, macOS/Linux: ~/.microsoft/usersecrets)
+  /(^|\/)(Microsoft\/UserSecrets|\.microsoft\/usersecrets)(\/|$)/i,
+  // Package registry, Docker and Git credential stores
+  /(^|\/)\.npmrc$/i,
+  /(^|\/)(AppData\/Roaming\/NuGet|\.nuget\/NuGet)\/NuGet\.Config$/i,
+  /(^|\/)\.docker\/config\.json$/i,
+  /(^|\/)\.git-credentials$/i,
+  /^\/proc\/[^/]+\/environ$/i,
 ];
 
 const protectedGuardrailPatterns = [
@@ -158,6 +171,8 @@ const touchesSecretPath =
   /postman.*env.*\.json/i.test(normalizedCmd) ||
   /(?:^|[\s"'=/])\.env(?=$|[\s"'/]|(?:\.(?!example|sample|template)))/i.test(normalizedCmd) ||
   /appsettings\.Production\.json/i.test(normalizedCmd) ||
+  // Paths with spaces (%APPDATA%\GitHub CLI\hosts.yml) are split apart by the token scan above.
+  /(?:\.config\/gh|GitHub CLI)\/hosts\.ya?ml/i.test(cmd.replace(/["']/g, "").replace(/\\/g, "/")) ||
   /\.(pem|key|pfx|p12)(?=$|[\s"'/])/i.test(normalizedCmd);
 
 const hasShellMeta = /[\r\n;&|`<>]|\$\(|\$\{/.test(cmd);
@@ -281,7 +296,113 @@ const blockedCommands = [
     re: new RegExp(`${awsPrefix}s3\\s+(rb|rm)\\b`, "i"),
     msg: "Destructive AWS S3 removal commands are blocked.",
   },
+
+  // Commands that print a credential into the chat (and the model provider's logs)
+  {
+    re: /\bgh(?:\.exe)?\s+auth\s+(?:token\b|status\b.*\s(?:-t|--show-token)(?=\s|$))/i,
+    msg: "Printing the GitHub CLI token is blocked. gh commands authenticate on their own.",
+    skipForSearch: true,
+  },
+  {
+    re: /\baz(?:\.cmd|\.exe)?\s+(?:account\s+get-access-token|keyvault\s+secret\s+(?:show|download))\b/i,
+    msg: "Printing Azure access tokens or Key Vault secret values is blocked.",
+    skipForSearch: true,
+  },
+  {
+    re: new RegExp(
+      `${awsPrefix}(?:secretsmanager\\s+get-secret-value|ssm\\s+get-parameters?\\b.*--with-decryption|configure\\s+export-credentials|configure\\s+get\\s+\\S*(?:secret|token|key)|sts\\s+get-session-token)\\b`,
+      "i"
+    ),
+    msg: "Printing AWS secrets or credentials is blocked.",
+    skipForSearch: true,
+  },
+  {
+    re: /\b(?:dotnet(?:\.exe)?\s+user-secrets\s+list|git(?:\.exe)?\s+credential(?:-\S+)?\s+(?:fill|get))\b/i,
+    msg: "Printing .NET user secrets or Git credentials is blocked.",
+    skipForSearch: true,
+  },
+  {
+    // Bare env/printenv/set/export -p dump every variable; `env FOO=1 cmd` and `set -e` still run.
+    re: /(?:^|[;&|(]\s*|\/c\s+)(?:env|printenv|set|export\s+-p|declare\s+-x)\s*(?=$|[|;&>)])/i,
+    msg: "Dumping all environment variables is blocked (they often hold tokens). Ask for a specific, non-secret variable instead.",
+  },
+  {
+    re: /\bprintenv\s+[A-Za-z0-9_]*(?:token|secret|password|passwd|api_?key|access_?key|private_?key|conn(?:ection)?_?str(?:ing)?)/i,
+    msg: "Printing a secret environment variable is blocked.",
+  },
+  {
+    re: /(?:\b(?:Get-ChildItem|gci|ls|dir|Get-Item|gi)\s+env:|\[(?:System\.)?Environment\]::GetEnvironmentVariables\s*\()/i,
+    msg: "Dumping all environment variables is blocked (they often hold tokens). Ask for a specific, non-secret variable instead.",
+  },
+
+  // GitHub and Azure DevOps: irreversible or bypasses review
+  {
+    re: /\bgh(?:\.exe)?\s+pr\s+merge\b.*\s--admin(?=\s|$)/i,
+    msg: "gh pr merge --admin bypasses branch protection and is blocked.",
+    skipForSearch: true,
+  },
+  {
+    re: /\bgh(?:\.exe)?\s+[a-z-]+\s+delete(?:-asset)?\b/i,
+    msg: "Deleting GitHub repos, releases, secrets, runs, or other resources via gh is blocked.",
+    skipForSearch: true,
+  },
+  {
+    re: /\bgh(?:\.exe)?\s+repo\s+edit\b.*--visibility[\s=]+public\b/i,
+    msg: "Making a repository public via gh is blocked.",
+    skipForSearch: true,
+  },
+  {
+    re: /\bgh(?:\.exe)?\s+api\b.*(?:-X|--method)[\s=]*DELETE\b/i,
+    msg: "DELETE requests via gh api are blocked.",
+    skipForSearch: true,
+  },
+  {
+    re: /\baz(?:\.cmd|\.exe)?\s+(?:[a-z0-9-]+\s+){1,4}(?:delete|purge)\b/i,
+    msg: "Destructive Azure CLI / Azure DevOps delete and purge commands are blocked.",
+    skipForSearch: true,
+  },
+
+  // Publishing packages
+  {
+    // Flags (and one flag value, e.g. -w pkg) may sit between the tool and the verb; `npm run publish-docs` is fine.
+    re: /\b(?:(?:npm|pnpm|yarn)(?:\.cmd|\.exe)?\s+(?:npm\s+)?(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:publish|unpublish)|(?:dotnet(?:\.exe)?\s+)?nuget(?:\.exe)?\s+(?:push|delete))(?=\s|$)/i,
+    msg: "Publishing, unpublishing, or deleting packages is blocked. Release through CI.",
+    skipForSearch: true,
+  },
 ];
+
+// Pushing straight to the default branch skips the PR workflow, but solo repos may do it on purpose: ask.
+const pushToDefaultBranch = new RegExp(
+  `${gitPrefix}push\\b.*\\s(?:[^\\s:]*:)?(?:refs/heads/)?(?:main|master)(?=[\\s;&|]|$)`,
+  "i"
+);
+const bareGitPush = /^\s*git(?:\.exe)?\s+push\b(.*)$/i.exec(cmd);
+let pushTargetsDefault = pushToDefaultBranch.test(cmd);
+if (!pushTargetsDefault && bareGitPush && !hasShellMeta) {
+  // `git push` / `git push origin` push the current branch, so check which one that is.
+  const positionals = bareGitPush[1].split(/\s+/).filter((t) => t && !t.startsWith("-"));
+  if (positionals.length <= 1 || (positionals.length === 2 && positionals[1] === "HEAD")) {
+    const roots = payload.workspace_roots;
+    const cwd = payload.cwd || (Array.isArray(roots) && roots[0]) || process.cwd();
+    const head = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd, encoding: "utf8", timeout: 2000 });
+    pushTargetsDefault = head.status === 0 && /^(main|master)$/.test(head.stdout.trim());
+  }
+}
+if (pushTargetsDefault) {
+  pendingAsk ??= "This pushes straight to main/master. Approve only if this repo does not use pull requests; otherwise push a branch and run /create-pr.";
+}
+
+// Referencing a secret-named variable may echo its value into the chat.
+const secretVarRef =
+  /\$env:[A-Za-z0-9_]*(?:token|secret|password|passwd|api_?key|access_?key|private_?key|conn(?:ection)?_?str(?:ing)?)/i.test(cmd) ||
+  /(?:\$\{?|%)[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_KEY|PRIVATE_KEY|CONNECTION_STRING)/.test(cmd);
+if (secretVarRef) {
+  pendingAsk ??= "This command references a secret-looking environment variable, whose value may be printed into the chat. Approve only if it is passed to a tool, not echoed.";
+}
+
+if (/\bgh(?:\.exe)?\s+pr\s+merge\b/i.test(cmd)) {
+  pendingAsk ??= "This merges a pull request. Approve only if you meant to merge it now.";
+}
 
 for (const rule of blockedCommands) {
   if (rule.skipForSearch && isSearchOnly) continue;

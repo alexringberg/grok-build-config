@@ -109,6 +109,94 @@ const cases = [
   ["ef database drop", shell("dotnet ef database drop --force"), "deny"],
   ["aws terminate", shell("aws --profile dev ec2 terminate-instances --instance-ids i-123"), "deny"],
   ["aws s3 rm", shell("aws s3 rm s3://bucket/key --recursive"), "deny"],
+
+  // File tools: CLI and package-manager credential stores
+  ["Read gh token (macOS/Linux)", file("Read", "/Users/me/.config/gh/hosts.yml"), "deny"],
+  ["Read gh token (Windows)", file("Read", "C:\\Users\\me\\AppData\\Roaming\\GitHub CLI\\hosts.yml"), "deny"],
+  ["Read Azure CLI token cache", file("Read", "C:\\Users\\me\\.azure\\msal_token_cache.json"), "deny"],
+  ["Read Azure CLI config", file("Read", "/home/me/.azure/config"), "allow"],
+  ["Grep AWS SSO cache", grep("/Users/me/.aws/sso/cache"), "deny"],
+  ["Read .NET user secrets (Windows)", file("Read", "%APPDATA%\\Microsoft\\UserSecrets\\abc-123\\secrets.json"), "deny"],
+  ["Read .NET user secrets (macOS)", file("Read", "/Users/me/.microsoft/usersecrets/abc-123/secrets.json"), "deny"],
+  ["Read .npmrc", file("Read", "web/.npmrc"), "deny"],
+  ["Read user NuGet.Config", file("Read", "C:\\Users\\me\\AppData\\Roaming\\NuGet\\NuGet.Config"), "deny"],
+  ["Read repo nuget.config", file("Read", "nuget.config"), "allow"],
+  ["Read Docker config", file("Read", "/home/me/.docker/config.json"), "deny"],
+  ["Read .git-credentials", file("Read", "/home/me/.git-credentials"), "deny"],
+
+  // Shell: credential stores and commands that print secrets
+  ["cat gh token", shell("cat ~/.config/gh/hosts.yml"), "deny"],
+  ["Get-Content gh token (path with space)", shell('Get-Content "$env:APPDATA\\GitHub CLI\\hosts.yml"'), "deny"],
+  ["type .NET user secrets", shell("type %APPDATA%\\Microsoft\\UserSecrets\\abc\\secrets.json"), "deny"],
+  ["cat /proc/self/environ", shell("cat /proc/self/environ"), "deny"],
+  ["gh auth token", shell("gh auth token"), "deny"],
+  ["gh auth status --show-token", shell("gh auth status --show-token"), "deny"],
+  ["gh auth status", shell("gh auth status"), "allow"],
+  ["az get-access-token", shell("az account get-access-token --resource https://management.azure.com"), "deny"],
+  ["az keyvault secret show", shell("az keyvault secret show --vault-name kv --name db"), "deny"],
+  ["az keyvault secret list", shell("az keyvault secret list --vault-name kv"), "allow"],
+  ["aws get-secret-value", shell("aws --profile dev secretsmanager get-secret-value --secret-id db"), "deny"],
+  ["aws ssm --with-decryption", shell("aws ssm get-parameter --name /app/db --with-decryption"), "deny"],
+  ["aws ssm without decryption", shell("aws ssm get-parameter --name /app/region"), "allow"],
+  ["aws configure get secret", shell("aws configure get aws_secret_access_key"), "deny"],
+  ["aws configure get region", shell("aws configure get region"), "allow"],
+  ["dotnet user-secrets list", shell("dotnet user-secrets list --project src/Api"), "deny"],
+  ["dotnet user-secrets set", shell('dotnet user-secrets set "Feature:On" true'), "allow"],
+  ["git credential fill", shell("git credential fill"), "deny"],
+  ["grep docs for gh auth token", shell('grep -rn "gh auth token" docs/'), "allow"],
+
+  // Shell: environment dumps and secret variables
+  ["env", shell("env"), "deny"],
+  ["env | grep", shell("env | grep AWS"), "deny"],
+  ["printenv", shell("printenv"), "deny"],
+  ["printenv secret", shell("printenv GITHUB_TOKEN"), "deny"],
+  ["printenv HOME", shell("printenv HOME"), "allow"],
+  ["cmd /c set", shell("cmd /c set"), "deny"],
+  ["export -p", shell("export -p"), "deny"],
+  ["Get-ChildItem env:", shell("Get-ChildItem env:"), "deny"],
+  ["gci env:", shell("gci env: | sort Name"), "deny"],
+  ["GetEnvironmentVariables", shell("[Environment]::GetEnvironmentVariables()"), "deny"],
+  ["env FOO=1 cmd", shell("env NODE_ENV=test npm test"), "allow"],
+  ["set -e", shell("set -e"), "allow"],
+  ["npm run env-check", shell("npm run env-check"), "allow"],
+  ["echo $GITHUB_TOKEN", shell("echo $GITHUB_TOKEN"), "ask"],
+  ["echo $env:ApiKey", shell("Write-Output $env:ApiKey"), "ask"],
+  ["echo %DB_PASSWORD%", shell("echo %DB_PASSWORD%"), "ask"],
+  ["echo $HOME", shell("echo $HOME"), "allow"],
+
+  // Shell: GitHub / Azure DevOps
+  ["push to main", shell("git push origin main"), "ask"],
+  ["push -u to master", shell("git push -u origin master"), "ask"],
+  ["push HEAD:main", shell("git push origin HEAD:main"), "ask"],
+  ["push branch named main-fix", shell("git push origin main-fix"), "allow"],
+  ["push branch feature/main", shell("git push origin feature/main"), "allow"],
+  ["force push to main (deny beats ask)", shell("git push -f origin main"), "deny"],
+  ["gh pr merge", shell("gh pr merge 42 --squash"), "ask"],
+  ["gh pr merge --admin", shell("gh pr merge 42 --squash --admin"), "deny"],
+  ["gh repo delete", shell("gh repo delete org/repo --yes"), "deny"],
+  ["gh release delete", shell("gh release delete v1.2.0"), "deny"],
+  ["gh secret delete", shell("gh secret delete DEPLOY_KEY"), "deny"],
+  ["gh repo make public", shell("gh repo edit --visibility public --accept-visibility-change-consequences"), "deny"],
+  ["gh api DELETE", shell("gh api -X DELETE repos/org/repo/branches/main/protection"), "deny"],
+  ["gh api --method=DELETE", shell("gh api --method=DELETE repos/org/repo/hooks/1"), "deny"],
+  ["gh api GET", shell("gh api repos/org/repo/pulls/42/comments"), "allow"],
+  ["gh pr view", shell("gh pr view 42 --json title,body"), "allow"],
+  ["az group delete", shell("az group delete --name rg-dev --yes"), "deny"],
+  ["az boards work-item delete", shell("az boards work-item delete --id 123 --yes"), "deny"],
+  ["az keyvault secret purge", shell("az keyvault secret purge --vault-name kv --name x"), "deny"],
+  ["az boards work-item show", shell("az boards work-item show --id 123"), "allow"],
+
+  // Shell: publishing packages
+  ["npm publish", shell("npm publish --access public"), "deny"],
+  ["pnpm -r publish", shell("pnpm -r publish"), "deny"],
+  ["npm -w pkg publish", shell("npm -w packages/ui publish"), "deny"],
+  ["yarn npm publish", shell("yarn npm publish"), "deny"],
+  ["npm unpublish", shell("npm unpublish my-pkg@1.0.0"), "deny"],
+  ["dotnet nuget push", shell("dotnet nuget push bin/Release/x.nupkg --source nuget.org"), "deny"],
+  ["nuget delete", shell("nuget delete MyPkg 1.0.0"), "deny"],
+  ["npm run publish-docs", shell("npm run publish-docs"), "allow"],
+  ["npm pack", shell("npm pack --dry-run"), "allow"],
+  ["dotnet pack", shell("dotnet pack -c Release"), "allow"],
 ];
 
 for (const [name, stdin, expected] of cases) {
@@ -129,6 +217,33 @@ for (const [name, stdin, expected] of cases) {
 test("ASK: WriteShellStdin cannot be inspected", () => {
   const out = runHook(JSON.stringify({ tool_name: "WriteShellStdin", tool_input: { text: "y\n" } }));
   assert.equal(out.permission, "ask");
+});
+
+test("bare `git push` asks only when the current branch is main/master", async () => {
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guard-push-"));
+  try {
+    const git = (...args) => {
+      const r = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+      assert.equal(r.status, 0, `git ${args.join(" ")} failed: ${r.stderr}`);
+    };
+    git("init", "-q");
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "init");
+    const pushIn = (command) => JSON.stringify({ tool_name: "Shell", tool_input: { command }, cwd: dir });
+
+    git("checkout", "-q", "-B", "main");
+    assert.equal(runHook(pushIn("git push")).permission, "ask");
+    assert.equal(runHook(pushIn("git push origin")).permission, "ask");
+    assert.equal(runHook(pushIn("git push origin HEAD")).permission, "ask");
+
+    git("checkout", "-q", "-b", "feature/AB123");
+    assert.equal(runHook(pushIn("git push")).permission, "allow");
+    assert.equal(runHook(pushIn("git push -u origin HEAD")).permission, "allow");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("hooks.json matcher covers every tool the guard inspects", async () => {

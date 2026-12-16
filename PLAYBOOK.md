@@ -193,4 +193,11 @@ This playbook links to the real files instead of copying them, so the two can't 
 Per-repo facts (build/test commands, gold-standard example paths, the repo's deprecation syntax) go in [`templates/AGENTS.md`](templates/AGENTS.md) → each repo's `AGENTS.md`, which `init-repo` never overwrites. Bugbot rules start from [`templates/BUGBOT.md`](templates/BUGBOT.md).
 
 ### Guardrails ([`hooks/`](hooks/))
-[`hooks/safety-guard.mjs`](hooks/safety-guard.mjs) runs before every tool call (`preToolUse` in [`hooks/hooks.json`](hooks/hooks.json)). It denies force-pushes, `reset --hard`, `clean -f`, destructive SQL/AWS/`rm -rf` commands, edits to the guardrail files themselves, and any access to local secrets (`.cursor/local/`, `.grok/local/`, `.env`, key files). It asks before `api-call.mjs --allow-prod-write`. It is a tripwire, not a sandbox: keep real secrets out of the repo and out of chat. Run `node --test` in this repo after changing it.
+[`hooks/safety-guard.mjs`](hooks/safety-guard.mjs) runs before every tool call (`preToolUse` in [`hooks/hooks.json`](hooks/hooks.json)). It denies:
+- force-pushes, `reset --hard`, `clean -f`, and destructive SQL, AWS, `rm -rf`, Azure CLI/ADO `delete`/`purge`, and `gh ... delete` commands; `gh pr merge --admin`, `gh api -X DELETE`, and making a repo public
+- package publishing (`npm`/`pnpm`/`yarn publish`, `dotnet nuget push`)
+- edits to the guardrail files themselves
+- any access to local secrets: `.cursor/local/`, `.grok/local/`, `.env`, key files, and the credential stores of the CLIs this setup uses (`gh` `hosts.yml`, Azure CLI token cache, AWS SSO cache, .NET user secrets, `.npmrc`, user `NuGet.Config`, Docker `config.json`, `.git-credentials`)
+- commands that print a credential (`gh auth token`, `az account get-access-token`, Key Vault/Secrets Manager/SSM-decrypted values, `dotnet user-secrets list`) or dump every environment variable (`env`, `printenv`, `Get-ChildItem env:`)
+
+It asks before `api-call.mjs --allow-prod-write`, `gh pr merge`, pushing straight to `main`/`master`, and commands that reference a secret-named variable (`$GITHUB_TOKEN`, `$env:ApiKey`). It is a tripwire, not a sandbox: keep real secrets out of the repo and out of chat. Run `node --test` in this repo after changing it.
