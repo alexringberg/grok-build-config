@@ -132,6 +132,7 @@ your-repo/
 │   ├── hooks.json                      # preToolUse safety tripwire
 │   ├── hooks/safety-guard.mjs
 │   ├── tools/api-call.mjs              # Secret-safe host-allowlisted Postman API runner
+│   ├── tools/deprecation-scan.mjs      # Finds expired / undated deprecations (/deprecation-scan, CI gate)
 │   ├── local/                          # (gitignored) postman.env.json
 │   ├── agents/                         # Project-scoped read-only subagents (needed by CLI & cloud agents)
 │   └── rules/
@@ -178,6 +179,7 @@ This playbook links to the real files instead of copying them, so the two can't 
 | [`/debug-datadog`](skills/debug-datadog/SKILL.md) | Logs/traces/monitors → root-cause brief; offers to hand off to `/ticket-plan` |
 | [`/ui-review`](skills/ui-review/SKILL.md) | Delegates a scoped UI check to `ui-reviewer` in your real Chrome |
 | [`/api-call`](skills/api-call/SKILL.md) | REST/GraphQL calls through [`tools/api-call.mjs`](tools/api-call.mjs) with `{{placeholders}}`, so secrets never enter the chat |
+| [`/deprecation-scan [paths]`](skills/deprecation-scan/SKILL.md) | Runs [`tools/deprecation-scan.mjs`](tools/deprecation-scan.mjs) over C# `[Obsolete]`/`[GraphQLDeprecated]`, JSDoc and SDL `@deprecated`; reports expired, expiring-soon and undated markers with caller counts and one recommended action each (remove / migrate / extend with approval); offers ADO tasks. `/ticket-plan`'s deprecation gate runs the same tool on the files it plans to touch. Add `node .cursor/tools/deprecation-scan.mjs --fail-on-expired` to CI to block merges while anything is expired |
 | [`/sprint-retro`](skills/sprint-retro/SKILL.md) | Biweekly: mines PR feedback + `.grok/retros/inbox.md`, proposes the smallest rule/skill fix, prunes bloat |
 
 ### Rules ([`rules/`](rules/)): installed to `.cursor/rules/` by `init-repo`

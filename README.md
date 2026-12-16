@@ -26,7 +26,7 @@ Install once on your machine:
 ## Full Setup Guide (~10 Minutes)
 
 ### Step 1: Clone & Sync Global Skills, Subagents, and Tools
-Installs your 9 skills, 7 model-pinned read-only subagents, and `api-call.mjs` into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
+Installs your 10 skills, 7 model-pinned read-only subagents, and the `api-call.mjs` and `deprecation-scan.mjs` tools into `~/.cursor/` (pass `-IncludeLegacyGrokCli` / `--include-legacy-grok-cli` if you also use the standalone `grok` TUI). Re-running it removes skills/agents that were renamed or deleted here (tracked in `~/.cursor/.grok-build-config.manifest`); anything you created yourself is left alone. Add `-DryRun` / `--dry-run` to preview.
 
 **Windows (PowerShell):**
 ```powershell
@@ -77,7 +77,7 @@ Restart and complete OAuth when prompted (or pass `DD_API_KEY` / `DD_APPLICATION
 ---
 
 ### Step 4: Bootstrap Any Work Repository
-Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.cursor/agents/*.md`), `preToolUse` safety hooks (`.cursor/hooks.json` + `.cursor/hooks/safety-guard.mjs`), `api-call.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, `GLOSSARY.md` (created once, never overwritten), `.grok/retros/inbox.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, `.grok/plans/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`** (worktree-safe).
+Installs Desktop & CLI rules (`.cursor/rules/*.mdc`), project subagents (`.cursor/agents/*.md`), `preToolUse` safety hooks (`.cursor/hooks.json` + `.cursor/hooks/safety-guard.mjs`), `api-call.mjs`, `deprecation-scan.mjs`, `.cursor/BUGBOT.md`, `.cursorignore`, `AGENTS.md`, `GLOSSARY.md` (created once, never overwritten), `.grok/retros/inbox.md`, and **automatically adds `.cursor/local/`, `.grok/local/`, `.grok/plans/`, and `.grok/retros/inbox.md` to `.gitignore` and `.git/info/exclude`** (worktree-safe).
 
 **Windows (PowerShell):**
 ```powershell
@@ -134,6 +134,7 @@ Then do these **3 quick repo customizations**:
 | `/ui-review <URL/view>` | Scoped single-tab Chrome visual, AG Grid, console & network audit | **`Sonnet 5.5`** (`ui-reviewer` subagent) |
 | `/api-call <request>` | Secret-safe REST & GraphQL calls using Postman `{{variables}}` | **`Composer 2.5`** / **`Sonnet 5.5`** |
 | `/debug-datadog <query>` | Pull live Datadog logs/APM traces/monitors and trace to code | **`Sonnet 5.5`** / **`Opus 5.5`** |
+| `/deprecation-scan [paths]` | Find deprecated code past (or within 30 days of) its expiration date, count remaining callers, and recommend remove / migrate / extend; offers ADO tasks. Runs `deprecation-scan.mjs`, which also works as a CI gate with `--fail-on-expired` | **`Sonnet 5.5`** / **`Composer 2.5`** |
 | `/sprint-retro` | Biweekly audit of last 14d PR comments to upgrade & prune rules | **`Opus 5.5 (high)`** |
 
 ---
@@ -149,7 +150,7 @@ Then do these **3 quick repo customizations**:
   # macOS / Linux
   cd grok-build-config && git pull && ./scripts/sync-global.sh
   ```
-- **Changed the hook, `api-call.mjs`, or a script?** Run `node --test` from this repo (no install needed). CI runs the same tests on every push on Ubuntu, macOS (stock bash 3.2) and Windows (PowerShell 5.1).
+- **Changed the hook, a tool, or a script?** Run `node --test` from this repo (no install needed). CI runs the same tests on every push on Ubuntu, macOS (stock bash 3.2) and Windows (PowerShell 5.1).
 - **Compound quality every 1–2 weeks:** Drop 1-line friction notes into `.grok/retros/inbox.md` as they happen, then run `/sprint-retro` to turn real PR review feedback into tighter rules/hooks while pruning stale instructions.
 
 ---
@@ -176,13 +177,13 @@ grok-build-config/
 ├── mcp.json.example       # Template for Desktop App (~/.cursor/mcp.json)
 ├── config.toml.example    # Template for grok CLI (~/.grok/config.toml)
 ├── .gitattributes         # Enforces LF line endings on *.sh, *.mjs, *.mdc, *.md, and *.json
-├── skills/                # 9 skills (<skill-name>/SKILL.md): 8 slash commands + the model-invoked /grill
+├── skills/                # 10 skills (<skill-name>/SKILL.md): 9 slash commands + the model-invoked /grill
 ├── agents/                # 7 model-pinned read-only subagents synced to ~/.cursor/agents & repo .cursor/agents
 ├── rules/                 # 2 always-on rules + 5 glob-scoped stack rules (.mdc)
-├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner)
+├── tools/                 # api-call.mjs (host-allowlisted, secret-safe Postman REST/GraphQL runner) + deprecation-scan.mjs (expired-deprecation finder)
 ├── hooks/                 # hooks.json + safety-guard.mjs (tripwire for secrets & destructive cmds)
 ├── templates/             # Per-repo templates (AGENTS.md, BUGBOT.md, .cursorignore, frontend MCPs)
 ├── scripts/               # sync-global.ps1/.sh and init-repo.ps1/.sh (Windows + macOS/Linux)
-├── test/                  # node --test suites for safety-guard.mjs and api-call.mjs
+├── test/                  # node --test suites for safety-guard.mjs, the tools, and the install scripts
 └── .github/workflows/     # CI: runs the tests on Ubuntu, macOS & Windows (Node 20 & 22)
 ```

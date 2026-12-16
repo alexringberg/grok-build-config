@@ -136,7 +136,8 @@ cp "$REPO_ROOT"/agents/*.md "$TARGET_CURSOR/agents/"
 cp "$REPO_ROOT/hooks/hooks.json" "$TARGET_CURSOR/hooks.json"
 cp "$REPO_ROOT/hooks/safety-guard.mjs" "$TARGET_CURSOR/hooks/safety-guard.mjs"
 cp "$REPO_ROOT/tools/api-call.mjs" "$TARGET_CURSOR/tools/api-call.mjs"
-echo "[OK] Installed rules (.mdc), read-only subagents, safety hook, and api-call.mjs -> $TARGET_CURSOR"
+cp "$REPO_ROOT/tools/deprecation-scan.mjs" "$TARGET_CURSOR/tools/deprecation-scan.mjs"
+echo "[OK] Installed rules (.mdc), read-only subagents, safety hook, api-call.mjs, and deprecation-scan.mjs -> $TARGET_CURSOR"
 
 # 2. Optional legacy standalone `grok` TUI mirror (.grok/rules/*.md, .grok/tools)
 # Only the standalone TUI reads .grok/rules/*.md, and it loads every file in full on every session

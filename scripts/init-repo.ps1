@@ -125,7 +125,8 @@ Get-ChildItem -LiteralPath (Join-Path $repoRoot "agents") -Filter "*.md" -File |
 Copy-Item -LiteralPath (Join-Path $repoRoot "hooks\hooks.json") -Destination (Join-Path $targetCursor "hooks.json") -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "hooks\safety-guard.mjs") -Destination (Join-Path $targetCursorHooks "safety-guard.mjs") -Force
 Copy-Item -LiteralPath (Join-Path $repoRoot "tools\api-call.mjs") -Destination (Join-Path $targetCursorTools "api-call.mjs") -Force
-Write-Host "[OK] Installed rules (.mdc), read-only subagents, safety hook, and api-call.mjs -> $targetCursor"
+Copy-Item -LiteralPath (Join-Path $repoRoot "tools\deprecation-scan.mjs") -Destination (Join-Path $targetCursorTools "deprecation-scan.mjs") -Force
+Write-Host "[OK] Installed rules (.mdc), read-only subagents, safety hook, api-call.mjs, and deprecation-scan.mjs -> $targetCursor"
 
 # 2. Optional legacy standalone `grok` TUI mirror (.grok/rules/*.md, .grok/tools)
 # Only the standalone TUI reads .grok/rules/*.md, and it loads every file in full on every session

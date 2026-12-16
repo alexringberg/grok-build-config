@@ -115,6 +115,9 @@ test("init-repo sets up a repo, ignores local files, and is safe to re-run", () 
     assert.ok(fs.existsSync(path.join(target, ".cursor", agent)), `missing .cursor/${agent}`);
   }
   assert.ok(fs.existsSync(path.join(target, ".cursor", "hooks.json")));
+  for (const tool of repoItems("tools")) {
+    assert.ok(fs.existsSync(path.join(target, ".cursor", tool)), `missing .cursor/${tool}`);
+  }
   assert.ok(!fs.existsSync(path.join(target, ".grok", "hooks.json")), "the TUI never reads .grok/hooks.json");
 
   const gitignore = fs.readFileSync(path.join(target, ".gitignore"), "utf8").split(/\r?\n/);

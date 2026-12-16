@@ -24,7 +24,7 @@ When given an ADO Work Item ID (or URL):
 
 ## 3. Flag Ambiguities & Risks
 - Surface missing acceptance criteria, breaking API/schema/migration risks, AG Grid performance or Enterprise feature constraints, or IAM/observability impacts.
-- **Deprecation Gate:** Check whether the planned change touches or relies on deprecated code (or supersedes legacy code that should now be marked deprecated with an expiration date). If the requirement appears impossible *without* calling deprecated code, **explicitly alert the user** with the deprecated symbol, its expiration date, and options (extend modern replacement vs. approved temporary use).
+- **Deprecation Gate:** Run `node .cursor/tools/deprecation-scan.mjs <files/folders you plan to touch>` and list any expired or undated markers in the plan. Check whether the planned change touches or relies on deprecated code (or supersedes legacy code that should now be marked deprecated with an expiration date). If the requirement appears impossible *without* calling deprecated code, **explicitly alert the user** with the deprecated symbol, its expiration date, and options (extend modern replacement vs. approved temporary use).
 
 ## 4. Grill Before Locking the Plan
 - Run the `grill` skill with the ambiguities, risks, and unfamiliar terms from steps 1–3 (and any questions `ticket-architect` returned). One question at a time, each with your recommended answer.
