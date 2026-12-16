@@ -10,3 +10,4 @@ alwaysApply: true
 - **Traceability:** Always put `AB#<id>` in GitHub PR description bodies (`Resolves AB#<id>` or `Related to AB#<id>`), never only in titles.
 - **Verification:** Never claim work is done until relevant builds, typechecks, linters, and tests have actually executed and passed. Report exact commands and outcomes.
 - **Scope Discipline:** Avoid unrelated refactors, formatting sweeps, or dependency bumps outside the active ticket.
+- **Fresh-Chat Triggers:** After two failed fixes for the same problem, or when this chat has grown long (many large outputs or a compaction), stop and suggest the user run `/handoff` and continue in a new chat.

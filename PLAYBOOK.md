@@ -76,8 +76,10 @@ flowchart LR
 4. **Context > ~50–60% (or after 1–2 compactions):** Repeated compactions cause subtle regressions.
 5. **Returning from a break (> 15–30 min) to a large thread:** Saves cache-rewrite cost and clears stale state.
 
-**10-Second Handoff Prompt for a Fresh Chat:**
-> *"Read `.grok/plans/AB<id>.md` and run `git diff --stat origin/main...HEAD`. Continue from Step 4."*
+**Handing off to a fresh chat:** run [`/handoff`](skills/handoff/SKILL.md) in the old chat. It reads the real state from git, ticks finished plan steps, and replaces a `## Handoff` section at the end of `.grok/plans/AB<id>.md`: Done (with the commands that verified it), In Progress, Next Step, Dead Ends (do not retry), Decisions, Gotchas, Open Questions. It then prints the one line to paste into the new chat:
+> *"Read `.grok/plans/AB<id>.md` (start with **Handoff**), then run `git status` and `git diff --stat origin/main...HEAD`. Continue with Next Step 1."*
+
+After a 2-strike loop, the handoff leads with the exact failing command and every ruled-out hypothesis, and suggests switching model family. The always-on core rule tells the agent to suggest `/handoff` when it hits a trigger.
 
 ---
 
@@ -174,6 +176,7 @@ This playbook links to the real files instead of copying them, so the two can't 
 | [`/ticket-plan <id>`](skills/ticket-plan/SKILL.md) | ADO ticket + codebase (+ Datadog for bugs) → plan saved to `.grok/plans/AB<id>.md`; no code until you approve |
 | [`/grill [topic]`](skills/grill/SKILL.md) | **Model-invoked** (no `disable-model-invocation`): the agent also uses it on its own when requirements are unclear. One question at a time with a recommended answer; challenges terms against `GLOSSARY.md`; ends with decisions, assumptions, open items, and a proposed glossary diff. `/ticket-plan` calls it |
 | [`/self-review [id]`](skills/self-review/SKILL.md) | Isolated, opposite-model-family review of `origin/main...HEAD` against the ticket's acceptance criteria |
+| [`/handoff [id]`](skills/handoff/SKILL.md) | Writes the session's state into the plan file's `## Handoff` section (from git, not memory; only tests actually run count as verified) and prints a resume prompt for the next chat |
 | [`/create-pr <id>`](skills/create-pr/SKILL.md) | High-signal PR description with `AB#` link, opened via `gh` after you confirm |
 | [`/review-pr <pr>`](skills/review-pr/SKILL.md) | Ticket-aware peer review with 3 parallel read-only reviewers; drafts calibrated comments |
 | [`/debug-datadog`](skills/debug-datadog/SKILL.md) | Logs/traces/monitors → root-cause brief; offers to hand off to `/ticket-plan` |
@@ -186,7 +189,7 @@ This playbook links to the real files instead of copying them, so the two can't 
 
 | Rule | Loads | Covers |
 | :--- | :--- | :--- |
-| [`00-workflow-core`](rules/00-workflow-core.mdc) | Always | `gh` CLI, ADO MCP, `AB#` traceability, verification, scope discipline |
+| [`00-workflow-core`](rules/00-workflow-core.mdc) | Always | `gh` CLI, ADO MCP, `AB#` traceability, verification, scope discipline, when to suggest `/handoff` |
 | [`05-coding-standards`](rules/05-coding-standards.mdc) | Always | Layering, legacy-age check, deprecation policy, domain language (`GLOSSARY.md` names); points at `AGENTS.md` for repo-specific paths |
 | [`10-dotnet`](rules/10-dotnet.mdc) | `globs` | .NET idioms |
 | [`20-react-typescript`](rules/20-react-typescript.mdc) | `globs` | React/TS idioms |
