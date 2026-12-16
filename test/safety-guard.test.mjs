@@ -107,6 +107,13 @@ const cases = [
   ["terraform destroy", shell("terraform destroy -auto-approve"), "deny"],
   ["cdk destroy", shell("npx cdk destroy MyStack"), "deny"],
   ["ef database drop", shell("dotnet ef database drop --force"), "deny"],
+  ["ef database update", shell("dotnet ef database update --project src/Orders.Data"), "ask"],
+  ["ef database update to a migration", shell('dotnet ef database update AddSettlements --connection "Server=localhost;Database=Orders"'), "ask"],
+  ["Update-Database (Package Manager Console)", shell("Update-Database -Migration AddSettlements"), "ask"],
+  ["ef database update 0 (deny beats ask)", shell("dotnet ef database update 0"), "deny"],
+  ["ef migrations add", shell("dotnet ef migrations add AddSettlements --project src/Orders.Data"), "allow"],
+  ["ef migrations script", shell("dotnet ef migrations script --idempotent -o .grok/plans/AB1-migration.sql"), "allow"],
+  ["grep for database update", shell('grep -rn "dotnet ef database update" docs/'), "allow"],
   ["aws terminate", shell("aws --profile dev ec2 terminate-instances --instance-ids i-123"), "deny"],
   ["aws s3 rm", shell("aws s3 rm s3://bucket/key --recursive"), "deny"],
 

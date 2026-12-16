@@ -400,6 +400,12 @@ if (secretVarRef) {
   pendingAsk ??= "This command references a secret-looking environment variable, whose value may be printed into the chat. Approve only if it is passed to a tool, not echoed.";
 }
 
+// Applying migrations changes whatever database the connection string points at, which may be shared.
+// (`database update 0` and `database drop` are denied outright below.)
+if (!isSearchOnly && /\bdotnet(?:\.exe)?\s+ef\s+database\s+update\b|\bUpdate-Database\b/i.test(cmd)) {
+  pendingAsk ??= "This applies EF Core migrations to the database the current connection string points at. Approve only for your local database, never a shared dev, non-prod, or prod one.";
+}
+
 if (/\bgh(?:\.exe)?\s+pr\s+merge\b/i.test(cmd)) {
   pendingAsk ??= "This merges a pull request. Approve only if you meant to merge it now.";
 }

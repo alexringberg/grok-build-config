@@ -6,7 +6,7 @@ argument-hint: "[migration files/folders, or --base <ref>]"
 
 # Zero-Downtime Migration Check
 
-Read-only: never apply a migration to a shared database (dev, non-prod, prod). `dotnet ef database update` is only for a local database, after the user says yes.
+Read-only: never apply a migration to a shared database (dev, non-prod, prod). `dotnet ef database update` is only for a local database, after the user says yes (the safety hook also asks before it runs).
 
 ## 1. Scan (Deterministic)
 ```bash
