@@ -79,6 +79,10 @@ const sensitiveFilePatterns = [
   /(^|\/)(AppData\/Roaming\/NuGet|\.nuget\/NuGet)\/NuGet\.Config$/i,
   /(^|\/)\.docker\/config\.json$/i,
   /(^|\/)\.git-credentials$/i,
+  // Ricochet local data/credential stores (never matches a source repo like C:/GitHub/Ricochet/)
+  /(^|\/)\.ricochet(\/|$)/i,
+  /(^|\/)environments\/local\.ya?ml$/i,
+  /(^|\/)(?:AppData\/(?:Roaming|Local)|%(?:LOCAL)?APPDATA%|\$env:(?:LOCAL)?APPDATA|Library\/Application Support|\.config|\.local\/share)\/(?:ricochet|dev\.ricochet\.app)(\/|$)/i,
   /^\/proc\/[^/]+\/environ$/i,
 ];
 
@@ -171,8 +175,9 @@ const touchesSecretPath =
   /postman.*env.*\.json/i.test(normalizedCmd) ||
   /(?:^|[\s"'=/])\.env(?=$|[\s"'/]|(?:\.(?!example|sample|template)))/i.test(normalizedCmd) ||
   /appsettings\.Production\.json/i.test(normalizedCmd) ||
-  // Paths with spaces (%APPDATA%\GitHub CLI\hosts.yml) are split apart by the token scan above.
+  // Paths with spaces (%APPDATA%\GitHub CLI\hosts.yml, macOS Library/Application Support/dev.ricochet.app) are split apart by the token scan above.
   /(?:\.config\/gh|GitHub CLI)\/hosts\.ya?ml/i.test(cmd.replace(/["']/g, "").replace(/\\/g, "/")) ||
+  /Library\/Application Support\/(?:ricochet|dev\.ricochet\.app)(?=\/|$|\s)/i.test(cmd.replace(/["']/g, "").replace(/\\/g, "/")) ||
   /\.(pem|key|pfx|p12)(?=$|[\s"'/])/i.test(normalizedCmd);
 
 const hasShellMeta = /[\r\n;&|`<>]|\$\(|\$\{/.test(cmd);
@@ -193,8 +198,8 @@ const isAllowedApiEnvPath = (p) => {
 // "Ask" outcomes are decided last, so a command that also trips a deny rule is refused
 // outright instead of being offered to the user for approval.
 let pendingAsk = null;
-if (/(?:^|\s)[^\s]*api-call\.mjs\b/i.test(normalizedCmd) && /(?:^|\s)--allow-prod-write(?:\s|$)/i.test(cmd)) {
-  pendingAsk = "api-call.mjs was invoked with --allow-prod-write. Approve only if you explicitly intend to mutate a production-like API.";
+if (/(?:^|\s)(?:[^\s]*api-call\.mjs|rico(?:\.exe|\.cmd)?)\b/i.test(normalizedCmd) && /(?:^|\s)--allow-prod-write(?:\s|$)/i.test(cmd)) {
+  pendingAsk = "API runner was invoked with --allow-prod-write. Approve only if you explicitly intend to mutate a production-like API.";
 }
 
 function finish() {
@@ -319,6 +324,11 @@ const blockedCommands = [
   {
     re: /\b(?:dotnet(?:\.exe)?\s+user-secrets\s+list|git(?:\.exe)?\s+credential(?:-\S+)?\s+(?:fill|get))\b/i,
     msg: "Printing .NET user secrets or Git credentials is blocked.",
+    skipForSearch: true,
+  },
+  {
+    re: /\brico(?:\.exe|\.cmd)?\b(?:.*\s(?:--include-secrets|--show-secrets|--reveal(?:-secrets)?|--unredacted|--dump-secrets)(?=\s|$)|\s+secrets?\s+(?:set|delete|rm)\b)/i,
+    msg: "Printing, unredacting, or mutating Ricochet OS keychain secrets via rico is blocked. Use `rico vars` / `rico secrets check` and {{placeholders}}.",
     skipForSearch: true,
   },
   {
