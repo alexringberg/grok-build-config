@@ -14,28 +14,22 @@ argument-hint: "<ADO_WORK_ITEM_ID>"
 
 ## 2. Draft the PR Description (Signal Over Fluff)
 ```markdown
-## Summary
+## Summary [AB#<id>](<ADO work item URL>)
+<!-- Link the work item in the heading. Prefix "Resolves " only if merging should close the item. -->
 - **Why:** <1–2 sentences on the user/business problem from ADO>
 - **What:** <concise bullets of concrete .NET / React / AG Grid / AWS / Datadog changes>
-
-## Azure DevOps
-<!-- Use "Resolves AB#<id>" only if merging should close the item; otherwise "Related to AB#<id>" -->
-Related to AB#<id>
 
 ## Reviewer Guide
 - **Start here:** `<key-file-1>`, `<key-file-2>`
 - **Scrutinize closely:** <migrations, IAM diffs, AG Grid perf/rowId, auth/tenancy, trade-offs>
-- **Out of scope:** <anything intentionally deferred>
 
 ## Database Migrations <!-- only if the PR adds or edits migrations -->
 - **Verdict (`/migration-check`):** <✅ / ⚠️ conditions / 🔴 release plan>
 - **Non-Prod Testing:** <script duration, locks, backfill result>
-
-## Verification
-- [ ] Backend (`dotnet build` / `dotnet test`): `<exact command & result>`
-- [ ] Frontend (`typecheck` / `lint` / tests): `<exact command & result>`
-- [ ] AWS IaC (`cdk diff` / `terraform plan`) / Datadog checks (if applicable): `<notes>`
 ```
+
+- Do not add a Verification section; CI reports build and test results.
+- In **What**, call out anything that changes the response shape a client sees (e.g. `items` vs `nodes`, a different `pageInfo`, a new result type) and why, so consumers don't discover it in testing.
 
 ## 3. Confirm & Create via `gh` CLI
 - Present the proposed PR title, base branch, draft vs. ready flag, and full body for user approval.
