@@ -1,7 +1,7 @@
 # AB#<id>: <ticket title>
 
 **Status:** Draft
-**Ticket:** <ADO URL> · **Parent:** <Feature AB#id: title> · **Branch:** feature/AB<id>-<short-slug>
+**Ticket:** <ADO URL> · **Parent:** <Feature AB#id: title> · **Branch:** <type>/<id>-<short-slug>
 
 <!-- Status is Draft until the user explicitly approves the plan in chat. Then /ticket-plan
      changes the line to "**Status:** Approved YYYY-MM-DD". /implement refuses to start on a Draft.

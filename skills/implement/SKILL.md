@@ -14,7 +14,7 @@ Chat 2 of the ticket flow (`Sonnet 5.5`, or `Composer 2.5` for chores). Start in
 - Check its `**Status:**` line. `Approved YYYY-MM-DD`: go on. `Draft`: stop; the user approves it in the `/ticket-plan` chat, or edits the line themselves. No `**Status:**` line (a plan written before the template): ask once whether it is approved, and on a yes add `**Status:** Approved YYYY-MM-DD` under the title.
 - If it has a `## Handoff` section, resume from its **Next Step**, and treat **Dead Ends** as off-limits unless you have new evidence.
 - Read `AGENTS.md` (verification commands, gold-standard paths) and `GLOSSARY.md`.
-- Branch: if you're on `main`/`master`, propose `feature/AB<id>-<short-slug>` and create it only after a yes. Uncommitted changes that the handoff doesn't explain: stop and ask.
+- Branch: if you're on `main`/`master`, propose `<type>/<id>-<short-slug>` (for example `feat/<id>-<short-slug>` or `fix/<id>-<short-slug>`) and create it only after a yes. Uncommitted changes that the handoff doesn't explain: stop and ask.
 - Ask once: **commit after each green slice?** (default yes, `AB#<id>: <slice>` messages; never push, since `/create-pr` does that). That answer covers every slice in this chat.
 
 ## 2. Confirm the Build Slices
